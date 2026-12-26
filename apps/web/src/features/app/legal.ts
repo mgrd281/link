@@ -1,4 +1,5 @@
 import type { Legal } from "@/features/account/types";
+import { EMAIL } from "@/features/bookings/email-rule";
 
 /**
  * The legal notice (Impressum): how complete it is, and which entries have a format that cannot be
@@ -8,10 +9,10 @@ import type { Legal } from "@/features/account/types";
 export type LegalStatus = "missing" | "incomplete" | "complete";
 export type LegalField = "name" | "address" | "email" | "phone";
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 /** Digits, spaces and the usual separators ("+49 (0) 30 123-45/67"), with at least one digit. */
 const PHONE = /^\+?[\d\s()./-]+$/;
 
+/** One an e-mail can go to: a withdrawal reaches the creator here once the account is gone (ADR 0143). */
 export const isEmail = (value: string): boolean => EMAIL.test(value.trim());
 
 const filled = (value: string) => value.trim() !== "";

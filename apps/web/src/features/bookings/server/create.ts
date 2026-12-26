@@ -3,8 +3,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 
 import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "@linkyo/blocks/rules";
+import { createTranslator } from "next-intl";
 import * as z from "zod";
 
+import { EMAIL } from "@/features/bookings/email-rule";
 import { canonicalZone } from "@/features/bookings/zones";
 import type { Db } from "@/lib/supabase/server";
 
@@ -28,6 +30,9 @@ import { formStartHuman, manageToken, type BookingSecrets } from "./tokens";
  * - The request hash is the SHA-256 of the normalised booking fields (never the key, the form start or the honeypot),
  *   so a retry with the same key and the same fields answers the first booking, and the same key with other fields
  *   `key_reuse` (422).
+ * - A paid appointment sends the digest of what the page showed (`agreed`), so nothing is booked that was not seen (409
+ *   `changed`), and, where there is a right to withdraw, that the box for the early start is ticked (`early`). The words
+ *   beside the box are read here, in the request's language: the browser never says what its visitor agreed to.
  * - The answer carries the booking's public state, the manage token (in the JSON body only, never in an address) and
  *   the display-only receipt. The first-send rows come back claimed by this request; until B5 nothing sends them and
  *   the lease lapses (plan B3 item 8).
@@ -54,6 +59,8 @@ export const bookingBody = z.strictObject({
   note: z.string().max(2000).optional(),
   locale: z.enum(["de", "en", "ar"]).optional(),
   timeZone: z.string().max(64).optional(),
+  agreed: z.string().max(64).optional(),
+  early: z.literal(true).optional(),
   idempotencyKey: id,
   formStart: z.string().max(80).optional(),
   [HONEYPOT]: z.string().max(400).optional(),
@@ -83,6 +90,10 @@ export interface BookingRequest {
   note: string | null;
   locale: "de" | "en" | "ar";
   timeZone: string | null;
+  /** A paid option: the offer's digest as the page was given it. */
+  agreed: string | null;
+  /** The box for the early start was ticked. */
+  early: boolean;
   idempotencyKey: string;
   formStart: string | null;
 }
@@ -109,7 +120,7 @@ export function readBookingBody(raw: unknown): BookingRequest | Refusal {
   const name = oneLine(body.name);
   if (name === "" || name.length > FIELD_MAX.name) return invalid("name");
   const email = body.email.trim().toLowerCase();
-  if (normaliseEmail(email) === null || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return invalid("email");
+  if (normaliseEmail(email) === null || !EMAIL.test(email)) return invalid("email");
   const phone = oneLine(body.phone);
   if (phone.length > FIELD_MAX.phone) return invalid("phone");
   const address = oneLine(body.address);
@@ -129,6 +140,8 @@ export function readBookingBody(raw: unknown): BookingRequest | Refusal {
     // The IANA primary name, or null for anything that is no zone here (EG15): Postgres knows legacy links
     // ("Europe/Kiev") and "Factory" as well, and compares names case-sensitively, so the route stores what it checked.
     timeZone: canonicalZone(body.timeZone),
+    agreed: body.agreed ?? null,
+    early: body.early === true,
     idempotencyKey: body.idempotencyKey.toLowerCase(),
     formStart: body.formStart ?? null,
   };
@@ -147,6 +160,8 @@ export function requestHash(request: BookingRequest): string {
     request.note,
     request.locale,
     request.timeZone,
+    // A free appointment has neither: its hash is the one it always had.
+    ...(request.agreed !== null || request.early ? [request.agreed, request.early] : []),
   ];
   return createHash("sha256").update(JSON.stringify(fields)).digest("hex");
 }
@@ -232,6 +247,18 @@ async function accountOf(client: Db, username: string): Promise<{ id: string } |
   return data === null ? null : { id: data.id };
 }
 
+const MESSAGES = {
+  de: () => import("@/messages/de.json"),
+  en: () => import("@/messages/en.json"),
+  ar: () => import("@/messages/ar.json"),
+} as const;
+
+/** The words beside the box for the early start, as step 3 draws them, with `{name}` left for the database to fill. */
+export async function earlyText(locale: BookingRequest["locale"]): Promise<string> {
+  const messages = (await MESSAGES[locale]()).default;
+  return createTranslator({ locale, messages, namespace: "booking.flow.early" })("label", { name: "{name}" });
+}
+
 export async function createBooking({ client, secrets, username: segment, body, ip, now = new Date() }: CreateInput): Promise<Created | Refusal> {
   const username = routeUsername(segment);
   if (username === null) return refusal(404, "notFound");
@@ -256,6 +283,8 @@ export async function createBooking({ client, secrets, username: segment, body, 
       note: request.note,
       locale: request.locale,
       time_zone: request.timeZone,
+      ...(request.agreed === null ? {} : { agreed: request.agreed }),
+      ...(request.early ? { early_text: await earlyText(request.locale) } : {}),
       email_hmac: keys.account,
       global_hmac: keys.global,
       ip_key: bookingIpKey(ip, now),

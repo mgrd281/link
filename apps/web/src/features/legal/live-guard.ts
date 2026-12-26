@@ -2,8 +2,10 @@ import { infoPageMarkers } from "../marketing/pages/review";
 
 import { avv } from "./avv";
 import { AVV_VERSIONS } from "./avv-versions";
-import type { LegalDoc } from "./blocks";
+import { h2, h3, list, p, type LegalBlock, type LegalDoc } from "./blocks";
+import { bookingTerms } from "./booking-terms";
 import { agb, datenschutz, impressum, widerrufsbelehrung } from "./texts";
+import { earlyEndHint, EXCEPTION_LAW, withdrawalForm, withdrawalNotice, type NoticeLine, type Trader } from "./visitor-withdrawal";
 
 /**
  * Every bracketed text left in the legal documents: company data still missing (`COMPANY`) or the mark
@@ -20,16 +22,29 @@ export function reviewMarkers(docs: readonly LegalDoc[]): string[] {
   return [...found];
 }
 
+const NOTICE_BLOCK: Readonly<Record<NoticeLine["kind"], (text: string) => LegalBlock>> = { title: h2, heading: h3, text: p, item: (text) => list(text) };
+
+/** What a visitor of a paid appointment reads: the notice, the form and the words beside them, for a sample creator. */
+function visitorNotice(): LegalDoc {
+  const trader: Trader = { name: "Lea Sommer", address: "Musterstraße 1\n10115 Berlin", phone: "030 1234567", email: "hallo@example.org" };
+  return [
+    ...[...withdrawalNotice(trader, "https://linkyo.app/de/termin?widerruf=lea"), ...withdrawalForm(trader)].map(({ kind, text }) => NOTICE_BLOCK[kind](text)),
+    p(earlyEndHint(trader.name)),
+    list(...Object.values(EXCEPTION_LAW)),
+  ];
+}
+
 /**
  * All of Linkyo's legal documents, as the pages render them (the site address does not change any marker).
  * The privacy statement and the AGB count in their fullest form, with every switch's passages (the
  * statistics section, manual publishing, tour dates from Ticketmaster, bookings), so a launch build still fails while
  * such a passage holds a mark, whether or not its switch is on at that moment. Every version of the contract for data
- * processing counts: each stays on the site.
+ * processing and of the AGB part "Terminbuchung" counts: each stays on the site. So do the texts for the visitor of a paid
+ * appointment.
  */
 export function legalDocs(): LegalDoc[] {
   const every = { statistics: true, publishing: true, tourDates: true, bookings: true } as const;
-  return [impressum(), datenschutz(every), agb(every), widerrufsbelehrung("https://linkyo.app"), ...AVV_VERSIONS.map(avv)];
+  return [impressum(), datenschutz(every), agb(every), widerrufsbelehrung("https://linkyo.app"), ...AVV_VERSIONS.map(avv), ...AVV_VERSIONS.map(bookingTerms), visitorNotice()];
 }
 
 /**

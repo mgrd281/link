@@ -420,16 +420,15 @@ function Problems({ summary }: { summary: BookingsSummary | null }) {
         empty={t("problems.none")}
         items={problems.map((problem, index) => ({
           // One booking may have several.
-          id: `${problem.reference}-${String(index)}`,
-          href: bookingHref(problem.reference),
-          title: <Reference>{problem.reference}</Reference>,
+          id: `${problem.reference ?? ""}-${String(index)}`,
+          ...(problem.reference === null ? { title: t("problems.noBooking") } : { href: bookingHref(problem.reference), title: <Reference>{problem.reference}</Reference> }),
           fields: [
             {
               label: t("problems.mail"),
               value: (
                 <span className="grid">
                   <span>{mailKind(t, problem.kind)}</span>
-                  <span className="text-caption text-fg-secondary">{t(problem.recipient === "visitor" ? "mails.toVisitor" : "mails.toOwner")}</span>
+                  <span className="text-caption text-fg-secondary">{t(problem.recipient === "owner" ? "mails.toOwner" : problem.kind === "withdrawal" ? "mails.toDeclarant" : "mails.toVisitor")}</span>
                 </span>
               ),
               wrap: true,

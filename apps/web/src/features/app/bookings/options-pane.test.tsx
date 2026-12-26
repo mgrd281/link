@@ -103,7 +103,7 @@ describe("accepting the contract and the booking rules", () => {
         const links = [...card.matchAll(/<a href="([^"]+)" target="_blank" rel="noopener noreferrer"[^>]*>(.*?)<\/a>/g)].map((match) => [match[1], text(match[2] ?? "").trim()]);
         expect(links, lang).toEqual([
           [`/${lang}/avv/${AVV_NEWEST}`, `${words("bookings.options.dpa.readContract")} ${words("newTab")}`],
-          [`/${lang}/agb#terminbuchung`, `${words("bookings.options.dpa.readTerms")} ${words("newTab")}`],
+          [`/${lang}/agb/terminbuchung/${AVV_NEWEST}`, `${words("bookings.options.dpa.readTerms")} ${words("newTab")}`],
         ]);
         const agree = words("bookings.options.dpa.agree", { company: `\u2066${COMPANY.name}\u2069`, version: `\u2066${AVV_NEWEST}\u2069` });
         const order = [words("bookings.options.dpa.readTerms"), agree, words("bookings.options.dpa.save"), words("bookings.options.dpa.german")];

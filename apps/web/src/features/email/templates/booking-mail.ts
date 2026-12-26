@@ -1,13 +1,20 @@
 import { blockLang, priceText } from "@/features/bookings/block-text";
+import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import { checkVideoLink } from "@/features/bookings/video-link";
+import { WITHDRAW_ZONE } from "@/features/bookings/withdraw-until";
+import { COMPANY } from "@/features/legal/company";
 import { bookingInvite } from "@/lib/ics";
+import { CREATOR_DOMAIN } from "@/lib/page-url";
+import { addDays, dayIn } from "@/lib/time/zoned-core";
 
 import type { EmailAttachment, EmailMessage, EmailTag } from "../types";
 
+import { agreementBlocks, readAgreement, toTheLetter, withdrawLink } from "./booking-agreement";
 import {
   calendarLinks,
   clock,
   dateAt,
+  dateWords,
   localeOf,
   longDay,
   numberAt,
@@ -17,6 +24,7 @@ import {
   shortDay,
   span,
   textAt,
+  zoneInside,
   zoneName,
   zoneOr,
   type Json,
@@ -34,8 +42,9 @@ import { renderEmail, type EmailBlock, type EmailLocale, type EmailT } from "./r
  *   the way to the privacy policy's part about bookings: whoever a creator enters reads there first who has their data.
  * - E-mails to the creator are in `owner_locale` and the creator's zone, from "Linkyo", with the visitor's details and
  *   the dashboard link; never a manage link.
- * - Every creator text and the visitor's name go through `stripLinks`; the only creator address is a checked video
- *   link. "Diskrete E-Mails" keep the service out of the subject and the preview: a hidden preheader (the lead) opens
+ * - Every creator text and the visitor's name go through `stripLinks`, but for what was agreed for a paid appointment
+ *   (its name and its place, too), which stays to the letter with every address as text; the only creator address is a
+ *   checked video link. "Diskrete E-Mails" keep the service out of the subject and the preview: a hidden preheader (the lead) opens
  *   the body, and the "What" line comes after the time, the place and the price. No promotional line, no remote
  *   content, no tracking, no `.ics` link: the invite is attached (REQUEST on confirm and move, CANCEL on cancel), named
  *   in the mail's language, and the add-to-calendar links carry title, time and place only.
@@ -44,6 +53,14 @@ import { renderEmail, type EmailBlock, type EmailLocale, type EmailT } from "./r
  *   change goes through the creator now (B5 review F2, F4).
  * - "We cannot read your calendar" (`calendar_stale`, slice 7) is about no booking: it names the calendar by its label
  *   and server, never by its address (the row holds none), and says what the creator's page does meanwhile.
+ * - A paid appointment has an `agreement`: its confirmation is the confirmation of the contract on a durable medium
+ *   (§ 312f BGB, ADR 0143) with the price, the terms and the trader as agreed, what the visitor declared, the end of the
+ *   right to withdraw and the law's notice and form in full (./booking-agreement.ts). Every later e-mail about it keeps
+ *   the way to "Vertrag widerrufen" as long as there is a right to withdraw.
+ * - A declaration of withdrawal (§ 356a BGB) has two e-mails: the visitor's receipt (`withdrawal`: what arrived and when)
+ *   and the creator's (`owner_withdrawal`). Neither is about a row of a booking: they are made from their snapshot, with no
+ *   manage link and no code, and what the visitor typed loses its links (`plain`), but for a page of ours; the page keeps
+ *   it as typed, and so does the one to Linkyo about a creator nobody could name.
  * - Nothing depends on the clock but the invite's DTSTAMP, so the subject of a row is the same every time it is
  *   rendered (the outbox searches TEM by it, MAIL-1).
  */
@@ -63,6 +80,8 @@ export const BOOKING_MAIL_KINDS = [
   "owner_cancelled",
   "notify_email_code",
   "calendar_stale",
+  "withdrawal",
+  "owner_withdrawal",
 ] as const;
 export type BookingMailKind = (typeof BOOKING_MAIL_KINDS)[number];
 
@@ -116,6 +135,8 @@ const TAGS: Record<BookingMailKind, EmailTag> = {
   owner_cancelled: "booking-owner-cancelled",
   notify_email_code: "booking-notify-code",
   calendar_stale: "booking-calendar-stale",
+  withdrawal: "booking-withdrawal",
+  owner_withdrawal: "booking-owner-withdrawal",
 };
 
 const HEADERS = { "Auto-Submitted": "auto-generated" } as const;
@@ -249,13 +270,13 @@ function priceWords(booking: Booking, locale: EmailLocale, t: EmailT): string | 
   }
 }
 
-/** The invite's LOCATION and the calendar links' place: every creator or visitor text without its links (§10). */
-function invitePlace(booking: Booking, visitor: Visitor, t: EmailT, locale: EmailLocale): string {
+/** The invite's LOCATION and the calendar links' place: every creator or visitor text without its links (§10), or as `words` writes it. */
+function invitePlace(booking: Booking, visitor: Visitor, t: EmailT, locale: EmailLocale, words = (text: string) => plain(text, locale)): string {
   switch (booking.placeKind) {
     case "studio":
-      return [booking.placeLabel, booking.placeDetail].filter((part): part is string => part !== null).map((part) => plain(part, locale)).join(", ");
+      return [booking.placeLabel, booking.placeDetail].filter((part): part is string => part !== null).map(words).join(", ");
     case "visit":
-      return plain(visitor.address ?? booking.placeLabel ?? "", locale);
+      return visitor.address !== null ? plain(visitor.address, locale) : words(booking.placeLabel ?? "");
     case "video":
       return t("booking.ics.video");
     default:
@@ -265,13 +286,14 @@ function invitePlace(booking: Booking, visitor: Visitor, t: EmailT, locale: Emai
 
 /**
  * Where it happens, for the visitor (`who: "visitor"`) or the creator. `over`: the appointment no longer takes place
- * (cancelled, declined), so the place is only named, without a video link or the creator's promise to call.
+ * (cancelled, declined), so the place is only named, without a video link or the creator's promise to call. `words`:
+ * the creator's own, where they were agreed, stay to the letter; an address the visitor typed never does.
  */
-function whereBlocks(input: { booking: Booking; visitor: Visitor; name: string; visitorName: string; locale: EmailLocale; t: EmailT; ownHosts: readonly string[]; who: "visitor" | "owner"; over?: boolean }): EmailBlock[] {
-  const { booking, visitor, name, visitorName, locale, t, ownHosts, who } = input;
-  if (input.over === true) return [{ kind: "text", text: t("email.booking.where", { place: invitePlace(booking, visitor, t, locale) }) }];
-  const label = plain(booking.placeLabel ?? "", locale);
-  const detail = booking.placeDetail === null ? null : plain(booking.placeDetail, locale);
+function whereBlocks(input: { booking: Booking; visitor: Visitor; name: string; visitorName: string; locale: EmailLocale; t: EmailT; ownHosts: readonly string[]; who: "visitor" | "owner"; over?: boolean; words?: (text: string) => string }): EmailBlock[] {
+  const { booking, visitor, name, visitorName, locale, t, ownHosts, who, words = (text: string) => plain(text, locale) } = input;
+  if (input.over === true) return [{ kind: "text", text: t("email.booking.where", { place: invitePlace(booking, visitor, t, locale, words) }) }];
+  const label = words(booking.placeLabel ?? "");
+  const detail = booking.placeDetail === null ? null : words(booking.placeDetail);
   const line = (place: string): EmailBlock => ({ kind: "text", text: t("email.booking.where", { place }) });
   switch (booking.placeKind) {
     case "studio":
@@ -356,7 +378,7 @@ function visitorHeaders(owner: Owner, t: EmailT): Pick<EmailMessage, "fromName" 
   return { fromName: visitorFrom(owner, t), ...(owner.replyTo !== null && ADDRESS.test(owner.replyTo) ? { replyTo: owner.replyTo } : {}), headers: HEADERS };
 }
 
-function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "code" | "link_resend" | "notify_email_code" | "calendar_stale" | `owner_${string}`>, locale: EmailLocale, t: EmailT): EmailMessage {
+function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "code" | "link_resend" | "notify_email_code" | "calendar_stale" | "withdrawal" | `owner_${string}`>, locale: EmailLocale, t: EmailT): EmailMessage {
   const { snapshot } = input;
   const booking = readBooking(snapshot);
   const owner = readOwner(snapshot);
@@ -368,6 +390,13 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
   const service = plain(booking.service, locale);
   const reason = textAt(snapshot, "reason");
   const message = textAt(snapshot, "message");
+  const agreement = readAgreement(snapshot);
+  if (agreement === null && recordAt(snapshot, "agreement") !== null) throw new BookingMailError("booking e-mail: the row's agreement cannot be read");
+  // What was agreed stays agreed: a later change of the creator's texts is not part of this contract.
+  const ofToday = (text: string | null) => (text === null ? null : plain(text, locale));
+  const policy = agreement === null ? ofToday(owner.policy) : agreement.policy;
+  const paymentNote = agreement === null ? ofToday(owner.paymentNote) : agreement.paymentNote;
+  const agreed = agreement === null ? {} : { words: toTheLetter };
 
   const lead = ((): string => {
     switch (kind) {
@@ -386,7 +415,7 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
     }
   })();
 
-  const what = t("email.booking.what", { service });
+  const what = [t("email.booking.what", { service: agreed.words?.(booking.service) ?? service }), ...(kind === "confirmation" && agreement !== null && agreement.description !== null ? [t("email.booking.agreement.description", { text: agreement.description })] : [])];
   const over = kind === "cancelled" || kind === "declined";
   const live = !over;
   // A reminder that goes out after the cut-off (a short lead, a long cut-off) no longer invites a change (F4).
@@ -395,14 +424,15 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
   const blocks: EmailBlock[] = [{ kind: "text", text: lead }];
   if (message !== null) blocks.push({ kind: "text", text: t("email.booking.message", { name }) }, { kind: "quote", text: plain(message, locale) });
   // Discreet: the service comes after the time, the place and the price, out of the preview (F1).
-  blocks.push({ kind: "lines", lines: [...(owner.discreet ? [] : [what]), ...whenLines(booking, locale, zone, t), duration(booking, t), t("email.booking.with", { name })] });
-  blocks.push(...whereBlocks({ booking, visitor, name, visitorName, locale, t, ownHosts: input.ownHosts, who: "visitor", over }));
+  blocks.push({ kind: "lines", lines: [...(owner.discreet ? [] : what), ...whenLines(booking, locale, zone, t), duration(booking, t), t("email.booking.with", { name })] });
+  blocks.push(...whereBlocks({ booking, visitor, name, visitorName, locale, t, ownHosts: input.ownHosts, who: "visitor", over, ...agreed }));
   if (live) {
     const price = priceWords(booking, locale, t);
-    const lines = [...(price === null ? [] : [t("email.booking.price", { price })]), ...(owner.paymentNote === null ? [] : [t("email.booking.payment", { note: plain(owner.paymentNote, locale) })]), t("email.booking.paidDirect", { name })];
+    const total = kind === "confirmation" && agreement !== null ? t("email.booking.agreement.total", { price: priceText(blockLang(locale), agreement.priceCents, agreement.currency) }) : null;
+    const lines = [...(total !== null ? [total] : price === null ? [] : [t("email.booking.price", { price })]), ...(paymentNote === null ? [] : [t("email.booking.payment", { note: paymentNote })]), t("email.booking.paidDirect", { name })];
     blocks.push({ kind: "lines", lines });
   }
-  if (owner.discreet) blocks.push({ kind: "text", text: what });
+  if (owner.discreet) blocks.push({ kind: "lines", lines: what });
 
   const attachments: EmailAttachment[] = [];
   const location = invitePlace(booking, visitor, t, locale);
@@ -436,11 +466,14 @@ function visitorMail(input: BookingMailInput, kind: Exclude<BookingMailKind, "co
   }
   if (kind === "cancelled") blocks.push({ kind: "text", text: t("email.booking.calendarCancel") });
   if (live) {
-    if (owner.policy !== null) blocks.push({ kind: "text", text: t("email.booking.policy", { name }) }, { kind: "quote", text: plain(owner.policy, locale) });
+    if (policy !== null) blocks.push({ kind: "text", text: t("email.booking.policy", { name }) }, { kind: "quote", text: policy });
     if (pastCutoff) blocks.push({ kind: "text", text: t("email.booking.cutoffPassed", { name }) });
     else if (owner.cancelUntil !== null) blocks.push({ kind: "text", text: owner.cancelUntil > 0 ? t("email.booking.cutoff", { span: span(t, owner.cancelUntil) }) : t("email.booking.cutoffNone") });
   }
+  const contract = agreement === null || kind === "declined" ? null : agreementBlocks({ agreement, live, name, link: withdrawLink(input.site, locale, agreement.username, input.manage?.link), site: input.site, zone, locale, t });
+  if (contract !== null) blocks.push(...(kind === "confirmation" ? contract.terms : contract.link));
   blocks.push(...visitorClose({ booking, owner, name, manage: input.manage, site: input.site, locale, t, open: over || pastCutoff }));
+  if (contract !== null && kind === "confirmation") blocks.push(...contract.notice);
 
   const subject = subjectOf(kind, booking, owner, locale, zone, t, kind === "declined" && reason === "lapsed");
   const mail = renderEmail({ to, subject, locale, tag: TAGS[kind], blocks, t, signature: t("email.booking.signature", { name }), ...(owner.discreet ? { preheader: lead } : {}) });
@@ -592,6 +625,234 @@ function staleMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): Ema
   return { ...mail, fromName: t("email.booking.fromOwner"), headers: HEADERS };
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A declaration of withdrawal as `booking_withdraw` hands it over: the words as typed, when it arrived, what it did. */
+interface Declaration {
+  receivedAt: Date;
+  name: string;
+  contract: string;
+  creator: string | null;
+  email: string;
+  locale: EmailLocale;
+  sure: boolean;
+  outcome: string | null;
+  stays: boolean;
+  reference: string | null;
+  refundBy: string | null;
+}
+
+function readDeclaration(snapshot: Json): Declaration {
+  const w = recordAt(snapshot, "withdrawal");
+  const receivedAt = dateAt(w, "receivedAt");
+  const name = textAt(w, "name");
+  const contract = textAt(w, "contract");
+  const email = textAt(w, "email");
+  if (w === null || receivedAt === null || name === null || contract === null || email === null) throw new BookingMailError("booking e-mail: the row holds no withdrawal");
+  return {
+    receivedAt,
+    name,
+    contract,
+    creator: textAt(w, "creator"),
+    email,
+    locale: localeOf(textAt(w, "locale")) ?? "de",
+    sure: w.sure === true,
+    outcome: w.sure === true ? textAt(w, "outcome") : null,
+    stays: w.stays === true,
+    reference: textAt(w, "reference"),
+    refundBy: DAY.exec(textAt(w, "refundBy") ?? "")?.[0] ?? null,
+  };
+}
+
+/** The address of a page of ours, alone ("https://linkyo.app/de/mila"): it says who is meant and leads nowhere else. */
+function ownPage(typed: string, ownHosts: readonly string[]): boolean {
+  const [host = "", ...path] = typed.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split("/");
+  return [CREATOR_DOMAIN, ...ownHosts].includes(host) && /^((de|en|ar|u|b)\/)?@?[a-z0-9._-]+\/?$/.test(path.join("/"));
+}
+
+/**
+ * What was declared, the sentence in the language it was declared in: the content § 356a (4) BGB wants confirmed. Anybody
+ * can have the two e-mails sent, so the words lose their links; a page of ours stays. `whole` is the one to Linkyo, which
+ * has to find out who is meant: every word is there, and no link.
+ */
+function declarationBlocks(declared: Declaration, { locale, t, ownHosts, whole = false }: { locale: EmailLocale; t: EmailT; ownHosts: readonly string[]; whole?: boolean }): EmailBlock[] {
+  const typed = (text: string) => (whole || ownPage(text, ownHosts) ? toTheLetter(text) : plain(text, locale));
+  const said = t(`email.booking.withdrawal.statementWords.${declared.locale}`);
+  return [
+    { kind: "text", text: t("email.booking.withdrawal.content") },
+    {
+      kind: "list",
+      items: [
+        // An Arabic e-mail sets every value apart (`isolating`); here only a sentence of the other direction.
+        t("email.booking.withdrawal.statement", { statement: locale !== "ar" && declared.locale === "ar" ? `${FSI}${said}${PDI}` : said }),
+        t("email.booking.withdrawal.name", { name: typed(declared.name) }),
+        t("email.booking.withdrawal.appointment", { contract: typed(declared.contract) }),
+        ...(declared.creator === null ? [] : [t("email.booking.withdrawal.with", { creator: typed(declared.creator) })]),
+        t("email.booking.withdrawal.address", { email: declared.email }),
+      ],
+    },
+  ];
+}
+
+/** The booking a withdrawal cancelled, taken out of a calendar. */
+function withdrawnInvite(input: { booking: Booking; visitor: Visitor; owner: Owner; summary: string; description: string; attendee: { name?: string; email: string }; sender: string; now: Date; locale: EmailLocale; t: EmailT }): EmailAttachment {
+  const { booking, owner, locale, t } = input;
+  const ics = bookingInvite({
+    method: "CANCEL",
+    uid: booking.id,
+    sequence: booking.sequence,
+    stamp: input.now,
+    start: booking.start,
+    end: booking.end,
+    summary: input.summary,
+    location: invitePlace(booking, input.visitor, t, locale),
+    description: input.description,
+    organizer: { name: t("booking.ics.organizer", { name: senderName(owner.displayName, owner.username) ?? "Linkyo" }), email: input.sender },
+    attendee: input.attendee,
+  });
+  return attachment(ics, "CANCEL", locale);
+}
+
+/** The receipt of a declaration (§ 356a (4) BGB): its content and the date and time it arrived, in the language it was made in. */
+function withdrawalMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): EmailMessage {
+  const { snapshot } = input;
+  const declared = readDeclaration(snapshot);
+  const visitor = readVisitor(snapshot);
+  const to = addressOr(visitor.email, "visitor");
+  // Null: nobody can be named from what was typed.
+  const owner = recordAt(snapshot, "owner") === null ? null : readOwner(snapshot);
+  const contact = recordAt(snapshot, "contact");
+  const zone = zoneOr(visitor.zone);
+  const contactName = textAt(contact, "name");
+  const name = owner !== null ? creatorName(owner, locale) : contactName === null ? null : plain(contactName, locale);
+  const booking = declared.outcome === "cancelled" && recordAt(snapshot, "booking") !== null ? readBooking(snapshot) : null;
+  const lead = t(`email.booking.lead.${snapshot.unknownCreator === true ? "withdrawalUnknown" : "withdrawal"}`, {
+    date: longDay(declared.receivedAt, locale, zone),
+    time: clock(declared.receivedAt, locale, zone),
+    zone: zoneInside(declared.receivedAt, locale, zone),
+  });
+
+  const blocks: EmailBlock[] = [{ kind: "text", text: lead }, ...declarationBlocks(declared, { locale, t, ownHosts: input.ownHosts }), { kind: "text", text: t("email.booking.withdrawal.openCheck") }];
+  if (booking !== null) {
+    blocks.push({ kind: "text", text: t("email.booking.withdrawal.cancelledNow", { date: longDay(booking.start, locale, zone), time: clock(booking.start, locale, zone) }) });
+    if (name !== null) blocks.push({ kind: "text", text: t("email.booking.withdrawal.money", { name }) });
+    blocks.push({ kind: "text", text: t("email.booking.calendarCancel") });
+  } else if (declared.sure && declared.stays) blocks.push({ kind: "text", text: t("email.booking.withdrawal.stays") });
+  if (contact !== null && name !== null) {
+    const ways = [contactName === null ? null : plain(contactName, locale), textAt(contact, "phone"), textAt(contact, "email")].filter((part): part is string => part !== null);
+    if (ways.length > 0) blocks.push({ kind: "text", text: t("email.booking.contactLegal", { name, contact: ways.join(" · ") }) });
+  }
+  blocks.push({ kind: "link", label: t("email.booking.privacy"), href: `${input.site.replace(/\/$/, "")}/${locale}/datenschutz#terminbuchung` });
+
+  const mail = renderEmail({
+    to,
+    subject: t(`email.booking.${owner?.discreet === true ? "subjectDiscreet" : "subject"}.withdrawal`),
+    locale,
+    tag: TAGS.withdrawal,
+    blocks,
+    t,
+    signature: owner !== null && name !== null ? t("email.booking.signature", { name }) : "Linkyo",
+    ...(owner?.discreet === true ? { preheader: lead } : {}),
+  });
+  return {
+    ...mail,
+    // An answer reaches the creator only where the booking is theirs beyond doubt.
+    ...(owner === null ? { fromName: "Linkyo", headers: HEADERS } : visitorHeaders(declared.sure ? owner : { ...owner, replyTo: null }, t)),
+    ...(booking !== null && owner !== null
+      ? {
+          attachments: [
+            withdrawnInvite({
+              booking,
+              visitor,
+              owner,
+              summary: `${plain(booking.service, locale)} · ${name ?? "Linkyo"}`,
+              description: t("booking.ics.reference", { reference: booking.reference }),
+              attendee: { ...(visitor.name === null ? {} : { name: plain(visitor.name, locale) }), email: to },
+              sender: input.sender,
+              now: input.now,
+              locale,
+              t,
+            }),
+          ],
+        }
+      : {}),
+  };
+}
+
+/** Tells the creator that somebody withdrew, what became of the appointment and what the law asks of them now. */
+function ownerWithdrawalMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): EmailMessage {
+  const { snapshot } = input;
+  const declared = readDeclaration(snapshot);
+  const owner = readOwner(snapshot);
+  const visitor = readVisitor(snapshot);
+  // Nobody can be named: it comes to Linkyo, to be passed on.
+  const unknown = snapshot.unknownCreator === true;
+  // Once the account is gone it is the legal notice's address, which may stand in brackets ("<post@example.org>").
+  const to = unknown ? COMPANY.email : addressOr(owner.email?.replace(/^.*<([^<>]+)>\s*$/s, "$1") ?? null, "creator");
+  const { zone } = owner;
+  const visitorName = plain(declared.name, locale);
+  const booking = !unknown && declared.outcome === "cancelled" && recordAt(snapshot, "booking") !== null ? readBooking(snapshot) : null;
+  // The last day to pay back what was paid (§ 357 (1) BGB): the day of arrival in Germany and 14 more.
+  const refund = dateWords(declared.refundBy ?? addDays(dayIn(WITHDRAW_ZONE, declared.receivedAt), BOOKING_LIMITS.withdrawDays), locale);
+  const lead = t(`email.booking.lead.${unknown ? "ownerUnknown" : "owner_withdrawal"}`, {
+    visitor: visitorName,
+    date: longDay(declared.receivedAt, locale, zone),
+    time: clock(declared.receivedAt, locale, zone),
+    zone: zoneInside(declared.receivedAt, locale, zone),
+  });
+
+  const blocks: EmailBlock[] = [{ kind: "text", text: lead }, ...declarationBlocks(declared, { locale, t, ownHosts: input.ownHosts, whole: unknown })];
+  const dashboard = `${input.site.replace(/\/$/, "")}/${locale}/app/bookings`;
+  if (!unknown) {
+    if (declared.sure && declared.reference !== null) blocks.push({ kind: "text", text: t("email.booking.reference", { reference: declared.reference }) });
+    const what =
+      booking !== null
+        ? t("email.booking.withdrawal.ownerCancelled", { date: longDay(booking.start, locale, zone), time: clock(booking.start, locale, zone), refund })
+        : declared.outcome === "already" || declared.outcome === "cancelled"
+          ? t("email.booking.withdrawal.ownerAlready", { refund })
+          : t(`email.booking.withdrawal.${declared.outcome === "recorded" ? "ownerStays" : "ownerUnsure"}`, { visitor: visitorName });
+    blocks.push({ kind: "text", text: what }, { kind: "text", text: t("email.booking.withdrawal.ownerNoFee") });
+    if (snapshot.last === true) blocks.push({ kind: "text", text: t("email.booking.withdrawal.ownerMore") });
+    if (snapshot.dashboard === true) blocks.push({ kind: "button", label: t("email.booking.dashboard"), href: dashboard });
+  }
+
+  const mail = renderEmail({
+    to,
+    subject: t(`email.booking.${owner.discreet ? "subjectDiscreet" : "subject"}.owner_withdrawal`),
+    locale,
+    tag: TAGS.owner_withdrawal,
+    blocks,
+    t,
+    signature: t("email.booking.signatureOwner"),
+    ...(owner.discreet ? { preheader: lead } : {}),
+  });
+  return {
+    ...mail,
+    fromName: t("email.booking.fromOwner"),
+    // The address that was typed: the way to answer the declaration.
+    ...(ADDRESS.test(declared.email) ? { replyTo: declared.email } : {}),
+    headers: HEADERS,
+    ...(booking === null
+      ? {}
+      : {
+          attachments: [
+            withdrawnInvite({
+              booking,
+              visitor,
+              owner,
+              summary: `${plain(booking.service, locale)} · ${visitorName}`,
+              description: [...(snapshot.dashboard === true ? [dashboard] : []), t("booking.ics.reference", { reference: booking.reference })].join("\n"),
+              attendee: { email: to },
+              sender: input.sender,
+              now: input.now,
+              locale,
+              t,
+            }),
+          ],
+        }),
+  };
+}
+
 const STATUSES = new Set(["pending_code", "requested", "confirmed", "cancelled_visitor", "cancelled_owner", "declined", "expired", "completed", "no_show"]);
 
 function linkMail(input: BookingMailInput, locale: EmailLocale, t: EmailT): EmailMessage {
@@ -678,6 +939,10 @@ function compose(input: BookingMailInput, locale: EmailLocale, t: EmailT): Email
       return notifyCodeMail(input, locale, t);
     case "calendar_stale":
       return staleMail(input, locale, t);
+    case "withdrawal":
+      return withdrawalMail(input, locale, t);
+    case "owner_withdrawal":
+      return ownerWithdrawalMail(input, locale, t);
     case "link_resend":
       return linkMail(input, locale, t);
     case "owner_new":

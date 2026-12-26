@@ -20,7 +20,8 @@ import { bookingSecrets, type BookingSecrets } from "./tokens";
  * 3. The burst brake per client address and instance (lib/rate-limit.ts; the machine itself is never limited): 429
  *    `rateLimited` with `Retry-After`. The real limits are the database's (§10).
  * 4. The booking secret must be set (the build guard makes sure of it in a real build): else 503 `unavailable`.
- * 5. The blocked-IP list (`isBlocked`): 403 `forbidden`.
+ * 5. The blocked-IP list (`isBlocked`): 403 `forbidden`. Not for `revoke`: a contract may be withdrawn from by everybody
+ *    who made one, so a blocked address reaches that form too.
  * 6. A body of at most 4 KB (413 `tooLarge`), JSON or a form (400 `invalid` otherwise).
  */
 
@@ -34,6 +35,8 @@ export const ROUTE_LIMITS = {
   link: { max: 10, windowMs: 10 * MINUTE },
   email: { max: 10, windowMs: 10 * MINUTE },
   manage: { max: 30, windowMs: 10 * MINUTE },
+  /** "Vertrag widerrufen" (§ 356a BGB), for a form that comes with neither a personal link nor a booking number (`unbraked`). */
+  revoke: { max: 20, windowMs: 10 * MINUTE },
   ics: { max: 20, windowMs: 10 * MINUTE },
   /** The calendar feed (§13): a calendar service reads many creators' feeds from few addresses. */
   feed: { max: 30, windowMs: MINUTE },
@@ -92,9 +95,9 @@ export function feedBrake(request: Request): Response | null {
 }
 
 /** Steps 3 and 4 on a request's headers: the call's parts, or the refusal that ends it. */
-function checkCall(headers: Headers, route: BookingRoute): VisitorCall | Refusal {
+function checkCall(headers: Headers, route: BookingRoute, unbraked = false): VisitorCall | Refusal {
   const place = requestPlace(headers);
-  const refused = braked(place, route);
+  const refused = unbraked ? null : braked(place, route);
   if (refused !== null) return refused;
   const secrets = bookingSecrets();
   if (secrets === null) {
@@ -148,14 +151,15 @@ export function postOnly(): Response {
  * Every step for the flow's own server actions (B4's forms without JavaScript, `app/b/[key]`), on the action's
  * request headers and form: the same checks in the same order as `visitorPost`, answered as plain outcomes the page
  * renders. The form's own fields only (Next.js's `$ACTION…` fields are not the visitor's), at most 4 KB of them.
+ * `unbraked`: without step 3, neither counted nor refused, for a post whose limits are the database's alone.
  */
-export async function actionPost(headers: Headers, route: BookingRoute, form: FormData): Promise<VisitorPost | Refusal> {
+export async function actionPost(headers: Headers, route: BookingRoute, form: FormData, { unbraked = false } = {}): Promise<VisitorPost | Refusal> {
   if (!bookingRoutesOn()) return refusal(404, "notFound");
   const host = headers.get("x-forwarded-host") ?? headers.get("host") ?? "";
   if (!fromOwnPage(headers, host)) return refusal(403, "forbidden");
-  const call = checkCall(headers, route);
+  const call = checkCall(headers, route, unbraked);
   if (isCallRefusal(call)) return call;
-  if (await isBlocked(call.client, call.place)) return refusal(403, "forbidden");
+  if (route !== "revoke" && (await isBlocked(call.client, call.place))) return refusal(403, "forbidden");
   const body: Record<string, string> = {};
   let size = 0;
   for (const [name, value] of form) {

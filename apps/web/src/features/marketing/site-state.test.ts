@@ -23,7 +23,7 @@ vi.mock("@/lib/flags", async (importOriginal) => ({
     return build.bookings;
   },
 }));
-// The probe's database: `booking_offer()` answers, or is missing (PGRST202) when the migration is not there.
+// The probe's database: `public_page_extras()` answers, or is missing (PGRST202) when the migration is not there.
 vi.mock("@/lib/supabase/server", () => ({
   anonServerSupabase: () => ({
     rpc: (name: string) => ({
@@ -32,7 +32,7 @@ vi.mock("@/lib/supabase/server", () => ({
         if (name === "booking_job_fresh") return Promise.resolve({ data: build.fresh, error: null });
         build.probes += 1;
         return Promise.resolve(
-          build.migrated ? { data: null, error: null } : { data: null, error: { code: "PGRST202", message: "Could not find the function public.booking_offer" } },
+          build.migrated ? { data: { feeds: null, offer: null, hours: null, withdraw: false }, error: null } : { data: null, error: { code: "PGRST202", message: "Could not find the function public.public_page_extras" } },
         );
       },
     }),
@@ -71,7 +71,7 @@ describe("siteState", () => {
   it("says bookings are live only with real accounts, the flag and the bookings migration (ADR 0110 §16)", async () => {
     expect((await stateOf(true, false, true, true)).bookings).toBe(true);
     expect(build.probes).toBe(1);
-    // The hosted database behind the code: booking_offer() is missing (PGRST202).
+    // The hosted database behind the code: public_page_extras() is missing (PGRST202).
     expect((await stateOf(true, false, true, false)).bookings).toBe(false);
     // Without the flag, or in the demo with it, nothing asks the database.
     build.probes = 0;

@@ -24,10 +24,11 @@ import { DpaTerms, ltr } from "./dpa-terms";
 import { useKeptDraft } from "./kept-draft";
 import { takeBookingNotice } from "./notice";
 import { bookingsPaneHref } from "./panes";
+import { PaidWay } from "./paid-note";
 import { PlaceLink } from "./place-link";
 import { RemindersGroup } from "./reminders-group";
 import { spanText } from "./span";
-import { cardAsked, MISSING_TITLE_ID, reasonTitleId, toMissing } from "./to-missing";
+import { cardAsked, MISSING_TITLE_ID, PAYMENT_FIELD_ID, reasonTitleId, TEXTS_TITLE_ID, textsAsked, toMissing, toTexts } from "./to-missing";
 import type { BookingSettings, BookingsState, CalendarConnection, GateReason } from "./types";
 import { dayWords } from "./ui";
 import { useNextFocus } from "./use-next-focus";
@@ -118,10 +119,11 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
   const { settings } = state;
   const missing = state.reasons.filter((reason) => reason !== "disabled");
   const focus = useNextFocus(missing, reasonTitleId, ACCEPT_TITLE_ID);
-  // "Zu den Optionen" of a sheet that names the contract or the health answer: to that card, with the focus.
+  // "Zu den Optionen" of a sheet that names the contract or the health answer: to that card, with the focus. "Zu den
+  // Texten" of a note on paid services: to the words on how to pay.
   useEffect(() => {
     const card = cardAsked(window.location.hash);
-    if (card === null) return undefined;
+    if (card === null && !textsAsked(window.location.hash)) return undefined;
     const settled = new AbortController();
     let timer = 0;
     const jump = () => {
@@ -130,7 +132,7 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
         timer = window.setTimeout(jump, FOCUS_MS);
         return;
       }
-      const title = toMissing(card);
+      const title = card === null ? toTexts() : toMissing(card);
       // Once it is gone the sheet gives the focus to the page, on a slow phone only after this: the card takes it back.
       document.getElementById("main")?.addEventListener("focus", () => title?.focus({ preventScroll: true }), { once: true, signal: settled.signal });
       timer = window.setTimeout(() => settled.abort(), SETTLED_MS);
@@ -196,6 +198,7 @@ export function AcceptGroup({ state, calendars }: { state: BookingsState; calend
 
 function ReasonAction({ reason, state }: { reason: Exclude<GateReason, "disabled">; state: BookingsState }) {
   const t = useTranslations("app.bookings.options");
+  const tPaid = useTranslations("app.bookings.gate.paid");
   const publishing = usePublishing();
   switch (reason) {
     case "not_public":
@@ -220,6 +223,8 @@ function ReasonAction({ reason, state }: { reason: Exclude<GateReason, "disabled
       );
     case "hidden":
       return <p className="text-small text-fg-secondary">{t("reasons.hidden")}</p>;
+    case "stopped":
+      return <p className="text-small text-fg-secondary">{t("reasons.stopped")}</p>;
     case "legal":
       return <LegalFix />;
     case "dpa":
@@ -233,6 +238,22 @@ function ReasonAction({ reason, state }: { reason: Exclude<GateReason, "disabled
           <PlaceLink href={bookingsPaneHref("services")} icon={icons.booking}>
             {t("reasons.toServices")}
           </PlaceLink>
+        </div>
+      );
+    case "phone":
+      return (
+        <div className="grid gap-1">
+          <p className="text-small text-fg-secondary">{tPaid("phone")}</p>
+          <PaidWay reason="phone" />
+        </div>
+      );
+    case "payment":
+      return (
+        <div className="grid gap-3">
+          <p className="text-small text-fg-secondary">{tPaid("payment")}</p>
+          <Button size="sm" variant="secondary" icon={icons.edit} className="justify-self-start" onClick={() => toTexts()}>
+            {t("reasons.toTexts")}
+          </Button>
         </div>
       );
   }
@@ -459,9 +480,9 @@ function TextsGroup({ settings }: { settings: BookingSettings }) {
   const [{ policy, paymentNote }, setDraft] = useKeptDraft("texts", JSON.stringify(stored), () => stored);
   const dirty = policy !== settings.policy || paymentNote !== settings.paymentNote;
   return (
-    <FieldGroup title={t("title")} description={t("lead")}>
+    <FieldGroup title={t("title")} titleId={TEXTS_TITLE_ID} description={t("lead")}>
       <TextAreaInput label={t("policy")} hint={t("policyHint")} value={policy} onValue={(text) => setDraft((current) => ({ ...current, policy: text }))} max={500} rows={3} />
-      <TextAreaInput label={t("payment")} hint={t("paymentHint")} value={paymentNote} onValue={(text) => setDraft((current) => ({ ...current, paymentNote: text }))} max={200} rows={2} />
+      <TextAreaInput id={PAYMENT_FIELD_ID} label={t("payment")} hint={t("paymentHint")} value={paymentNote} onValue={(text) => setDraft((current) => ({ ...current, paymentNote: text }))} max={200} rows={2} />
       <FormActions>
         {dirty ? (
           <Button

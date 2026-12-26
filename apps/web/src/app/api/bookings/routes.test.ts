@@ -237,6 +237,14 @@ describe("POST /api/bookings/<username>: ADR 0110 §5's map", () => {
     expect(await response.json()).toEqual({ ok: false, error });
   });
 
+  it("changed: 409 on its own, the digest and the ticked box passed on", async () => {
+    db.rpcs.set("booking_create", () => raise("changed"));
+    const response = await create.POST(post("/api/bookings/mila", booking({ agreed: "0123456789abcdef", early: true })), params());
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ ok: false, error: "changed" });
+    expect(calledWith("booking_create")[0]?.input).toMatchObject({ agreed: "0123456789abcdef", early_text: expect.stringContaining("{name}") as unknown });
+  });
+
   it("limit: 429 with Retry-After and the reason", async () => {
     db.rpcs.set("booking_create", () => raise("limit", "account_holds"));
     const response = await create.POST(post("/api/bookings/mila", booking()), params());

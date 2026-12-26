@@ -13,8 +13,12 @@ export interface Expected {
   tables: Map<string, string>;
   jobs: Map<string, string>;
   usernames: Map<string, string>;
+  /** The versions of the contract for data processing, each with the file that has its row. */
+  versions: Map<string, string>;
   /** The files that only create new names, with the last file they build on (null: none). */
   independent: Map<string, string | null>;
+  /** The files that make no function, table, job or reserved name of their own: rows alone. */
+  rowsOnly: string[];
 }
 
 export interface Catalog {
@@ -42,6 +46,10 @@ export interface State {
   zones: string[];
   /** The newest version of the contract for data processing published by now; null without its table. */
   avvNewest: string | null;
+  /** The last version whose day is still to come, and that day. */
+  avvNext: { version: string; day: string } | null;
+  /** New bookings are stopped (team_settings.bookings_stopped); null on a database without the switch. */
+  stopped: boolean | null;
   /** Tables it read of which row level security shows this database user only a part. */
   hidden: string[];
   postgres: string;

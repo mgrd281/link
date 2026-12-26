@@ -12,6 +12,8 @@ import { Fragment, type ReactNode } from "react";
 import { preloadCreatorFaces } from "@/creator-font-preload";
 import { durationsLine, priceText } from "@/features/bookings/block-text";
 import { bookingLocale, formatLongDay, formatMinutes, formatMonth, formatTime, listComma, zoneLabel } from "@/features/bookings/format";
+import { revokeHref } from "@/features/bookings/manage/model";
+import { revokeLink } from "@/features/bookings/manage/revoke-link";
 import type { UnstatedPrice } from "@/features/bookings/previews";
 import { readReceipt } from "@/features/bookings/server/receipt";
 import { bookingSecrets, formStart } from "@/features/bookings/server/tokens";
@@ -21,16 +23,19 @@ import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import type { PublicPage } from "@/features/creator/public-page";
 import { creatorFooterLinks } from "@/features/directions/shared/footer-links";
 import { COMPANY } from "@/features/legal/company";
+import { oneLine } from "@/features/legal/visitor-withdrawal";
 import { pageUrl } from "@/lib/page-url";
+import { siteUrl } from "@/lib/site-url";
 import { addDays, dayIn, weekStart as weekStartOf } from "@/lib/time/zoned";
 
-import { choiceQuery, durationsAt, flowHref, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord, type FlowLang, type FlowOption, type FlowPlace, type FlowQuery, type FlowService } from "./flow";
+import { OrderBlock, WithdrawalPart } from "./contract";
+import { choiceQuery, durationsAt, flowHref, hasPaid, placeQuery, readFlowOffer, readFlowQuery, resolveFlow, serviceQuery, submitWord, type FlowLang, type FlowOption, type FlowPlace, type FlowQuery, type FlowService } from "./flow";
 import type { StripDay } from "./island/date-times";
 import { LinkAgain } from "./island/link-again";
 import { shiftMonthOf, weekdayHeads, weekdayNames } from "./island/month-days";
 import { DateTimesIsland, DetailsIsland } from "./island/steps";
 import { NO_FIELDS, type FlowOutcome } from "./outcome";
-import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, PreviewEnd, Progress, ServiceCards, type MonthCell } from "./parts";
+import { ChoiceRow, ContactWays, FlowFoot, FlowHeader, LANGS, LINK, MonthTable, Note, PreviewEnd, Progress, ServiceCards, type MonthCell, type Switch } from "./parts";
 import { flowAction, linkAgain } from "./server/actions";
 import { exampleAction } from "./server/example-action";
 import { liveReads, type FlowReads } from "./server/read";
@@ -41,7 +46,8 @@ import { dateTimesWords, detailsWords, exampleWords, previewWords } from "./serv
  * JavaScript, with islands for the date row and step 3. Step 1 lists the services as link cards; step 2 has "Wo?" and
  * "Dauer" as rows of links, the date row (or the month from `md`, and on `?view=month`), the times as a GET form and
  * the bar; step 3 the summary, the fields, the notice (whose appointment it is, § 17, the right to object) and the button
- * with the § 312j words. The success view answers the step-3 POST itself; `?receipt=` shows it again after a reload.
+ * with the § 312j words. An appointment with a price also has its contract there (contract.tsx): the right to withdraw, the
+ * box for the early start, and the order right above the button; steps 1 and 2 say how it is paid. The success view answers the step-3 POST itself; `?receipt=` shows it again after a reload.
  * Without an offer: "Buchungen sind gerade nicht möglich", the creator's contact ways and the way back (200).
  */
 
@@ -160,6 +166,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
 
   const foot = (
     <FlowFoot
+      // Always there, also when nothing can be booked: a contract made here may still be withdrawn from (§ 356a BGB).
+      revoke={example ? null : await revokeLink(lang, username)}
       linkAgain={offer && !example ? <LinkAgain action={linkAgain.bind(null, username)} words={{ title: t("link.title"), label: t("link.label"), send: t("link.send"), sent: t("link.sent") }} /> : null}
       links={(() => {
         const links = creatorFooterLinks({ locale: lang, address: example ? `${home}/termin` : `${pageUrl(username)}/termin`, imprint: !example && hasCreatorLegal(found.legal) ? `${home}#imprint` : undefined, from: username });
@@ -172,7 +180,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
     />
   );
 
-  const frame = (kind: string, title: ReactNode, body: ReactNode, form: string | null = null, hrefs?: Record<FlowLang, string>) => (
+  const frame = (kind: string, title: ReactNode, body: ReactNode, form: Switch["form"] = null, hrefs?: Record<FlowLang, string>) => (
     <div data-booking-frame="" style={theme.cssVars} className="flex min-h-dvh flex-col bg-creator-bg font-creator-body text-creator-fg">
       {dark ? <style>{schemeStyle(theme, dark)}</style> : null}
       <FlowHeader
@@ -217,6 +225,22 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
       {text}
     </h1>
   );
+  // How an appointment with a price is paid, before anybody starts to order one (§ 312j (1) BGB): on step 1, and on step 2,
+  // where the creator's page may lead at once. The creator's own words, set apart from the sentence.
+  const payNote = !example && offer && hasPaid(offer) ? offer.rules.paymentNote : null;
+  const [payBefore = "", payAfter = ""] = payNote ? t("payWays", { name: apart(name), note: "\u0000" }).split("\u0000") : [];
+  const choosing = (text: string) => (
+    <div className="grid gap-1">
+      {heading(text)}
+      {payNote ? (
+        <p data-booking-pay="" className="text-small text-pretty wrap-anywhere text-creator-fg-muted">
+          {payBefore}
+          <bdi>{payNote}</bdi>
+          {payAfter}
+        </p>
+      ) : null}
+    </div>
+  );
 
   // No offer (switched off, paused, the gate closed): 200 with the contact ways and the way back.
   if (!offer) {
@@ -239,14 +263,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
   const zone = offer.timeZone;
   const today = dayIn(zone, now);
   const placeName = (place: FlowPlace | null | undefined) => (place ? place.label || block(`places.${place.kind}`) : "");
-  const priceOf = (option: FlowOption, currency: string) =>
-    option.priceMode === "free"
-      ? block("free")
-      : option.priceMode === "on_request" || option.priceCents === null
-        ? block("onRequest")
-        : option.priceMode === "from"
-          ? block("from", { price: priceText(lang, option.priceCents, currency) })
-          : priceText(lang, option.priceCents, currency);
+  const priceOf = (option: FlowOption, currency: string) => (option.priceMode === "free" || option.priceCents === null ? block("free") : priceText(lang, option.priceCents, currency));
   // A preview's third step is the business's own site ("Auf yipi") from step 1 on: it has no step that asks for details.
   const steps3 = [steps("service"), steps("time"), previewText ? previewText.step3 : steps("details")] as const;
   const stepLabel = t("chosen");
@@ -343,7 +360,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
     });
     return frame(
       "offer",
-      heading(previewText?.servicesTitle ?? t("servicesTitle")),
+      choosing(previewText?.servicesTitle ?? t("servicesTitle")),
       <>
         <Progress label={progressLabel} steps={steps3} doneLabel={done} current={0} lines={[]} />
         {serviceGone ? <Note glyph={glyphs.alert}>{t("serviceGone")}</Note> : null}
@@ -405,7 +422,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
       const zoneName = zoneLabel(locale, zone, start);
       const price = priceOf(option, service.currency);
       // The creator's own words (the service, the place and its line) each keep their direction.
-      const rows: [string, ReactNode][] = [
+      const what: [string, ReactNode][] = [
         [t("details.service"), <bdi key="service">{service.title}</bdi>],
         [
           t("details.place"),
@@ -418,11 +435,10 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
               </Fragment>
             )),
         ],
-        [t("details.date"), formatLongDay(locale, day)],
-        [t("details.time"), `${formatTime(locale, zone, start)}–${formatTime(locale, zone, end)} · ${zoneName}`],
-        [t("details.duration"), formatMinutes(locale, option.minutes)],
-        [t("details.price"), price],
       ];
+      const times = `${formatTime(locale, zone, start)}–${formatTime(locale, zone, end)} · ${zoneName}`;
+      const duration: [string, ReactNode] = [t("details.duration"), formatMinutes(locale, option.minutes)];
+      const rows: [string, ReactNode][] = [...what, [t("details.date"), formatLongDay(locale, day)], [t("details.time"), times], duration, [t("details.price"), price]];
       // A preview's step 3: the choices and the way to the business's own booking site. No form, no field, no button
       // that sends anything, and no payment or cancellation line: the business has stated none.
       if (preview && previewText) {
@@ -457,12 +473,15 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           Object.fromEntries(LANGS.map((item) => [item, langHref(item, query)])) as Record<FlowLang, string>,
         );
       }
+      // An appointment with a price on a creator's own page makes a contract with them; an example never does.
+      const paid = option.priceMode !== "free" && !example;
+      const right = paid && option.withdrawal === "standard";
       const summary = (
-        <section aria-labelledby="summary-title" className="grid gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4">
+        <section aria-labelledby="summary-title" className="grid min-w-0 gap-3 rounded-creator-card border border-creator-line bg-creator-surface p-4 wrap-anywhere">
           <h2 id="summary-title" className="text-title">
             {t("details.summary")}
           </h2>
-          <dl className="grid gap-2 text-small">
+          <dl className="grid gap-2 text-small wrap-anywhere">
             {rows.map(([term, value]) => (
               <div key={term} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
                 <dt className="text-creator-fg-muted">{term}</dt>
@@ -472,8 +491,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           </dl>
           {option.priceMode === "free" ? null : (
             <p className="text-small">
-              {t("details.payment", { name })}
-              {offer.rules.paymentNote ? ` ${offer.rules.paymentNote}` : ""}
+              {t("details.payment", { name: apart(name) })} {offer.rules.paymentNote ? <bdi>{offer.rules.paymentNote}</bdi> : null}
             </p>
           )}
           <p className="text-small">{cutoffText}</p>
@@ -486,15 +504,23 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
               </p>
             </div>
           ) : null}
+          {right ? <p className="text-small">{t("terms.right")}</p> : null}
         </section>
       );
-      const values = { name: apart(legal.name || name), address: apart(legal.address), email: apart(legal.email) };
+      const trader = { ...legal, name: legal.name || name };
+      const values = { name: apart(trader.name), address: apart(legal.address), email: apart(legal.email) };
       const notice = (
         <div className="grid min-w-0 gap-1 text-small wrap-anywhere text-creator-fg-muted" data-booking-notice="">
           {/* With whom the appointment is; with a price also that they trade by their own statement. */}
           <p className="text-pretty text-creator-fg" data-booking-trader="">
             {t(option.priceMode === "free" ? "details.traderFree" : "details.traderPaid", values)}
           </p>
+          {paid ? (
+            <>
+              <p className="text-creator-fg">{t("notice.trader", { ...values, address: apart(oneLine(legal.address)), phone: apart(legal.phone) })}</p>
+              <p className="text-pretty text-creator-fg">{t("notice.linkyo", values)}</p>
+            </>
+          ) : null}
           <p className="text-pretty">{t("notice.short", values)}</p>
           {/* The right to object stands open and by itself, apart from the rest (Art. 21 (4) GDPR). */}
           <p className="text-pretty" data-booking-object="">
@@ -510,6 +536,8 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
               <p>{t("notice.noShow", values)}</p>
               <p>{t("notice.recipients", values)}</p>
               <p>{t("notice.retention", { days: retention })}</p>
+              {/* What outlives that period: only a price makes a contract, and only a contract a proof. */}
+              {paid ? <p>{t("notice.proof")}</p> : null}
               <p>{t("notice.rights")}</p>
               <p className="flex flex-wrap gap-x-4">
                 {hasCreatorLegal(found.legal) ? (
@@ -525,6 +553,40 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
           </details>
         </div>
       );
+      const contract = paid
+        ? {
+            agreed: option.agreed ?? "",
+            terms: (
+              <>
+                <WithdrawalPart
+                  title={t("withdrawal.title")}
+                  sentence={t(`withdrawal.${option.withdrawal}`, values)}
+                  // The law's text is German in every language, and so is the page it names.
+                  full={right ? { label: t("withdrawal.full"), trader, address: new URL(revokeHref("de", username), siteUrl()).href } : undefined}
+                />
+                <p className="text-small text-pretty" data-booking-contract="">
+                  {t(option.approval === "manual" ? "contractRequest" : "contractBook", values)}
+                </p>
+              </>
+            ),
+            early: right ? t("early.label", values) : null,
+            order: (
+              <OrderBlock
+                title={t("order.title")}
+                // The description in full: step 1 is the only other place that shows it, and it is part of what is agreed.
+                rows={[
+                  ...what.slice(0, 1),
+                  ...(service.description ? ([[t("order.description"), <bdi key="description" className="whitespace-pre-line">{service.description}</bdi>]] as [string, ReactNode][]) : []),
+                  ...what.slice(1),
+                  [t("order.when"), `${formatLongDay(locale, day)}${comma}${times}`],
+                  duration,
+                ]}
+                total={{ label: t("order.total"), price, included: t("order.included") }}
+                payment={t("details.payment", { name: apart(name) })}
+              />
+            ),
+          }
+        : undefined;
       const timeQuery = choiceQuery(choice, { ...query, day });
       // An example comes filled with fictional details (ADR 0110 §16): nobody types a real address into it.
       const fields = exampleText ? { ...NO_FIELDS, ...exampleText.fill, phone: offer.fields.phone === "off" ? "" : exampleText.fill.phone, address: place.kind === "visit" ? exampleText.fill.address : "" } : NO_FIELDS;
@@ -585,11 +647,12 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
                 notice
               )
             }
+            {...(contract ? { paid: contract } : {})}
             glyphs={glyphs}
           />
         </>,
         // An example's switch keeps nothing typed (its fields are fictional): links, never a POST.
-        exampleText ? null : formId,
+        exampleText ? null : { id: formId, paid },
         Object.fromEntries(LANGS.map((item) => [item, langHref(item, query)])) as Record<FlowLang, string>,
       );
     }
@@ -675,7 +738,7 @@ export async function BookingFlow({ username, keyLang, lang, found, search, exam
 
   return frame(
     "offer",
-    heading(previewText?.timeTitle ?? t("timeTitle")),
+    choosing(previewText?.timeTitle ?? t("timeTitle")),
     <>
       <Progress label={progressLabel} steps={steps3} doneLabel={done} current={1} lines={[serviceLine(service)]} />
       {stale && !stale.free ? (

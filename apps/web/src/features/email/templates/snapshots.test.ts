@@ -7,7 +7,7 @@ import en from "@/messages/en.json";
 
 import type { EmailMessage } from "../types";
 
-import { bookingEmail } from "./booking-mail";
+import { bookingEmail, type BookingMailKind } from "./booking-mail";
 import { bookingsCancelled } from "./bookings-cancelled";
 import { cancellationCombined, cancellationConfirmation } from "./cancellation-confirmation";
 import { cancellationReceipt } from "./cancellation-receipt";
@@ -59,6 +59,53 @@ const calendarStale =
       },
       t,
     );
+
+const APPOINTMENT = {
+  id: "0f0e0d0c-0b0a-4908-8706-050403020100", reference: "LY-7K2M9Q", status: "confirmed", sequence: 0, startsAt: due.toISOString(), endsAt: new Date(due.getTime() + 3_600_000).toISOString(),
+  minutes: 60, serviceTitle: "Farbberatung", priceMode: "fixed", priceCents: 6900, currency: "EUR", placeKind: "studio", placeLabel: "Studio", placeDetail: "Lange Reihe 5, 20099 Hamburg", source: "visitor",
+};
+const TRADER = { name: "Mila Sol", address: "Lange Reihe 5\n20099 Hamburg", phone: "+49 40 1234567", email: "hallo@mila.example" };
+
+/** A paid appointment's e-mail, or one about its withdrawal, as `booking_snapshot` and `booking_withdraw` queue it (its invite is checked in the booking tests). */
+const paidBooking =
+  (kind: BookingMailKind, extra: (locale: EmailLocale) => Record<string, unknown>): Template =>
+  (locale, t) => {
+    const { attachments: _invite, ...mail } = bookingEmail(
+      {
+        kind,
+        recipient: kind.startsWith("owner_") ? "owner" : "visitor",
+        snapshot: {
+          kind,
+          locale,
+          booking: APPOINTMENT,
+          visitor: { name: "Ana Lima", email: "ana@example.com", locale, timeZone: "Europe/Berlin" },
+          owner: { username: "mila", displayName: "Mila", email: "konto@example.com", locale, timeZone: "Europe/Berlin", discreet: false, policy: "", paymentNote: "", cancelUntilMinutes: 1440, legal: TRADER },
+          ...extra(locale),
+        },
+        ...(kind === "withdrawal" || kind.startsWith("owner_") ? {} : { manage: { link: `${SITE}/${locale}/termin#tok.en`, code: "ABCD2345EF" } }),
+        site: SITE,
+        sender: "termine@mail.linkyo.app",
+        ownHosts: ["linkyo.app"],
+        now: ordered,
+      },
+      t,
+    );
+    return mail;
+  };
+const agreed = (withdrawal: "standard" | "leisure" | "urgent") => () => ({
+  agreement: {
+    username: "mila", description: "Typ und Farben, mit Mappe zum Mitnehmen.", withdrawal, priceCents: 6900, currency: "EUR", trader: TRADER, terms: { policy: "Absage bis 24 h vorher kostenlos.", paymentNote: "Bar im Studio", cancelUntilMinutes: 1440 },
+    earlyText: withdrawal === "standard" ? "Ich verlange ausdrücklich, dass Mila am Termin beginnt." : null, earlyAt: withdrawal === "standard" ? ordered.toISOString() : null,
+    contractAt: ordered.toISOString(), withdrawUntil: withdrawal === "standard" ? "2026-12-07T23:00:00.000Z" : null, withdrawnAt: null,
+  },
+});
+const declared = (sure: boolean, outcome: "cancelled" | "already" | "recorded" | null, extra: Record<string, unknown> = {}) => (locale: EmailLocale) => ({
+  dashboard: extra.unknownCreator !== true,
+  contact: extra.unknownCreator === true ? null : TRADER,
+  withdrawal: { id: "77777777-2222-4333-8444-555555555555", receivedAt: ordered.toISOString(), name: "Ana Lima", contract: "Farbberatung am Dienstag", creator: null, email: "ana@example.com", locale, named: true, sure, outcome, stays: outcome === "recorded", reference: "LY-7K2M9Q", refundBy: "2026-12-07" },
+  ...(sure ? {} : { booking: undefined }),
+  ...extra,
+});
 
 const DECISIONS: Record<string, ContractDecision> = {
   withdrawalAccepted: { kind: "withdrawalAccepted", contract: "LNK-2026-000123", amountCents: 2499 },
@@ -206,6 +253,17 @@ const TEMPLATES: Record<string, Template> = {
     ),
   "booking-calendar-stale (times stay open)": calendarStale("open", false, "Privat"),
   "booking-calendar-stale (no times, discreet, an Arabic name)": calendarStale("closed", true, "تقويمي"),
+  "booking-confirmation (paid, 14 days to withdraw)": paidBooking("confirmation", agreed("standard")),
+  "booking-confirmation (paid, a leisure offer)": paidBooking("confirmation", agreed("leisure")),
+  "booking-confirmation (paid, an urgent repair)": paidBooking("confirmation", agreed("urgent")),
+  "booking-reminder (paid)": paidBooking("reminder", agreed("standard")),
+  "booking-withdrawal (cancelled)": paidBooking("withdrawal", declared(true, "cancelled")),
+  "booking-withdrawal (still stands)": paidBooking("withdrawal", declared(true, "recorded")),
+  "booking-withdrawal (nobody can be named)": paidBooking("withdrawal", declared(false, null, { owner: null, unknownCreator: true })),
+  "booking-owner-withdrawal (cancelled)": paidBooking("owner_withdrawal", declared(true, "cancelled")),
+  "booking-owner-withdrawal (was over already)": paidBooking("owner_withdrawal", declared(true, "already")),
+  "booking-owner-withdrawal (still stands)": paidBooking("owner_withdrawal", declared(true, "recorded")),
+  "booking-owner-withdrawal (no sure match, the last of the day)": paidBooking("owner_withdrawal", declared(false, null, { last: true })),
   "team-digest": (locale, t) => teamDigest({ to: "team@example.com", locale, open: 3, overdue: 1, oldest: ordered, site: SITE }, t),
 };
 

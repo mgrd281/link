@@ -6,6 +6,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 
 import { formatMinutes, listComma } from "@/features/bookings/format";
 import { checkVideoLink } from "@/features/bookings/video-link";
+import type { WithdrawalRight } from "@/features/legal/visitor-withdrawal";
 import { haptic } from "@/lib/haptics";
 
 import { Disclosure } from "../disclosure";
@@ -16,7 +17,8 @@ import { SwitchRow } from "../switch-row";
 import { Tile } from "../tile";
 import { useBookings } from "./context";
 import { toFirstInvalid } from "./first-invalid";
-import { errorCode, PLACE_KINDS, PRICE_MODES, type Approval, type Currency, type Offer, type Place, type PlaceInput, type PlaceKind, type PriceMode, type Service, type ServiceInput } from "./types";
+import { PaidNote } from "./paid-note";
+import { errorCode, OFFER_PRICES, PLACE_KINDS, type Approval, type Currency, type Offer, type OfferPrice, type Place, type PlaceInput, type PlaceKind, type Service, type ServiceInput, type ServiceOption } from "./types";
 import { useDiscard } from "./use-discard";
 import { useBookingWords } from "./words";
 
@@ -26,6 +28,10 @@ import { useBookingWords } from "./words";
  * notice, window, approval and "aktiv" sit under "Mehr Optionen". A place's sheet holds what visitors need of it: a
  * studio's address (public), a visit's area and travel times with "Hausbesuche erst bestätigen (empfohlen)" on by
  * default, a video link (checked by video-link.ts) or "Link schicke ich selbst", nothing more for the phone.
+ *
+ * A price is fixed or there is none (ADR 0143). With a price the creator says whether the contract can be withdrawn from:
+ * "Ja" is chosen already, an exception shows the law's own words, which come from the server page (`law`), never with
+ * this code. An option saved before with another price is not bookable and asks for its amount here.
  */
 
 export const MAX_SERVICES = 20;
@@ -37,15 +43,20 @@ const BUFFERS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
 const NOTICES = [0, 60, 120, 240, 720, 1440, 2880, 10080] as const;
 const WINDOWS = [7, 14, 30, 60, 90, 180, 365] as const;
 const CURRENCIES: readonly Currency[] = ["EUR", "USD", "GBP", "CHF"];
-const MAX_CENTS = 1_000_000;
+export const MAX_CENTS = 1_000_000;
 const PLACE_ICON: Readonly<Record<PlaceKind, typeof icons.place>> = { studio: icons.place, visit: icons.home, video: icons.video, phone: icons.phone };
 
 type Editing = { kind: "service"; id: string | null } | { kind: "place"; id: string | null } | null;
 
-export function ServicesPane() {
+/** The words of § 312g (2) BGB for the two exceptions, in German (`EXCEPTION_LAW`). */
+export type ExceptionLaw = Readonly<Record<Exclude<WithdrawalRight, "standard">, string>>;
+
+const isOldPrice = (option: Pick<ServiceOption, "priceMode">) => option.priceMode === "from" || option.priceMode === "on_request";
+
+export function ServicesPane({ law }: { law: ExceptionLaw }) {
   const t = useTranslations("app.bookings.services");
   const words = useBookingWords();
-  const { client, version, revision, setRevision, refresh, locale } = useBookings();
+  const { client, state, version, revision, setRevision, refresh, locale } = useBookings();
   const servicesId = useId();
   const placesId = useId();
   const [offer, setOffer] = useState<Offer | null>(null);
@@ -137,6 +148,7 @@ export function ServicesPane() {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-8" data-bookings-services>
       {problem ? <Banner status="danger" title={problem} announce="assertive" /> : null}
+      {state?.paid.reason ? <PaidNote reason={state.paid.reason} /> : null}
       <section aria-labelledby={servicesId} className="grid min-w-0 gap-2">
         <Heading id={servicesId} count={t("count", { count: offer.services.length, max: MAX_SERVICES })}>
           {t("title")}
@@ -160,6 +172,11 @@ export function ServicesPane() {
                       {service.active ? null : <span className="text-fg-secondary"> · {t("inactive")}</span>}
                     </span>
                     <span className="text-small text-pretty text-fg-secondary">{optionsLine(service) || t("noOptions")}</span>
+                    {service.options.some(isOldPrice) ? (
+                      <span className="text-small font-medium text-pretty" data-old-price="">
+                        {t("oldPrice")}
+                      </span>
+                    ) : null}
                   </span>
                 </button>
                 <IconButton icon={upIcon} label={t("up", { title: service.title })} aria-disabled={saving || index === 0 ? true : undefined} onClick={() => move(index, -1)} />
@@ -221,6 +238,7 @@ export function ServicesPane() {
 
       {editing?.kind === "service" ? (
         <ServiceSheet
+          law={law}
           offer={offer}
           service={offer.services.find((service) => service.id === editing.id) ?? null}
           onClose={() => setEditing(null)}
@@ -279,6 +297,12 @@ export function centsOf(text: string): number | null {
   return Number(match[1]) * 100 + Number((match[2] ?? "0").padEnd(2, "0"));
 }
 
+/** What a typed price means: nothing, or 0, is free. */
+export function priceOf(priceMode: OfferPrice, amount: string): { priceMode: OfferPrice; priceCents: number | null } {
+  const cents = priceMode === "fixed" ? centsOf(amount) : null;
+  return cents ? { priceMode: "fixed", priceCents: cents } : { priceMode: "free", priceCents: null };
+}
+
 /** 9050 → "90,50" in German, "90.50" in English; whole amounts without decimals. */
 const amountText = (locale: string, cents: number | null) =>
   cents === null
@@ -300,6 +324,7 @@ interface ServiceDraft {
   maxDays: string;
   approval: Approval | "default";
   active: boolean;
+  withdrawal: WithdrawalRight;
   options: OptionDraft[];
 }
 
@@ -321,7 +346,7 @@ interface OptionDraft {
   minutes: string;
   own: boolean;
   placeId: string;
-  priceMode: PriceMode;
+  priceMode: OfferPrice;
   amount: string;
 }
 
@@ -417,7 +442,7 @@ function EditSheet({
 let rowCount = 0;
 const rowKey = () => `row-${String((rowCount += 1))}`;
 
-function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; service: Service | null; onClose: () => void; onSave: (service: ServiceInput, removed: boolean) => Promise<void> }) {
+function ServiceSheet({ law, offer, service, onClose, onSave }: { law: ExceptionLaw; offer: Offer; service: Service | null; onClose: () => void; onSave: (service: ServiceInput, removed: boolean) => Promise<void> }) {
   const t = useTranslations("app.bookings.services");
   const tEdit = useTranslations("app.edit");
   const { locale } = useBookings();
@@ -436,6 +461,7 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
       maxDays: ahead === null ? "default" : String(ahead),
       approval: service?.approval ?? "default",
       active: service?.active ?? true,
+      withdrawal: service?.withdrawal ?? "standard",
       options: (service?.options ?? [{ id: undefined, minutes: 60, placeId: firstPlace, priceMode: "free" as const, priceCents: null }]).map(
         (option): OptionDraft => ({
           id: option.id,
@@ -443,8 +469,9 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
           minutes: String(option.minutes),
           own: !(DURATIONS as readonly number[]).includes(option.minutes),
           placeId: option.placeId,
-          priceMode: option.priceMode,
-          amount: amountText(locale, option.priceCents),
+          // "ab 120 €" is no price to fix: its amount is typed anew.
+          priceMode: option.priceMode === "free" ? "free" : "fixed",
+          amount: isOldPrice(option) ? "" : amountText(locale, option.priceCents),
         }),
       ),
     };
@@ -468,7 +495,7 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
         const minutes = Number(option.minutes);
         if (!Number.isInteger(minutes) || minutes < 5 || minutes > 480) found[`minutes-${option.key}`] = t("errors.minutes");
         if (!offer.places.some((place) => place.id === option.placeId)) found[`place-${option.key}`] = t("errors.place");
-        if (option.priceMode === "fixed" || option.priceMode === "from") {
+        if (option.priceMode === "fixed") {
           const cents = centsOf(option.amount);
           if (cents === null || cents > MAX_CENTS) found[`amount-${option.key}`] = t("errors.amount");
         }
@@ -495,12 +522,12 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
         maxDaysAhead: draft.maxDays === "default" ? null : Number(draft.maxDays),
         approval: draft.approval === "default" ? null : draft.approval,
         active: draft.active,
+        withdrawal: draft.withdrawal,
         options: draft.options.map((option) => ({
           id: option.id,
           minutes: Number(option.minutes),
           placeId: option.placeId,
-          priceMode: option.priceMode,
-          priceCents: option.priceMode === "fixed" || option.priceMode === "from" ? centsOf(option.amount) : null,
+          ...priceOf(option.priceMode, option.amount),
         })),
       },
       removed,
@@ -508,6 +535,7 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
     setBusy(false);
   }
 
+  const paid = draft.options.some((option) => option.priceMode === "fixed");
   const placeOptions = offer.places.map((place) => ({ value: place.id, label: place.label }));
   const errorCount = Object.keys(errors).length;
   const dayOptions = [...new Set([...WINDOWS, ...(draft.maxDays === "default" ? [] : [Number(draft.maxDays)])])]
@@ -549,7 +577,7 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
                 label={t("price")}
                 value={option.priceMode}
                 onValueChange={(priceMode) => setOption(index, { priceMode })}
-                options={PRICE_MODES.map((mode) => ({ value: mode, label: t(`priceModes.${mode}`) }))}
+                options={OFFER_PRICES.map((mode) => ({ value: mode, label: t(`priceModes.${mode}`) }))}
                 aria-describedby={option.priceMode === "free" ? undefined : priceHintId}
               />
             </div>
@@ -567,7 +595,7 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
                 hint={t("minutesHint")}
               />
             ) : null}
-            {option.priceMode === "fixed" || option.priceMode === "from" ? (
+            {option.priceMode === "fixed" ? (
               <TextInput
                 label={t("amount", { currency: draft.currency })}
                 inputMode="decimal"
@@ -596,8 +624,8 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
             ) : null}
           </div>
         ))}
-        {/* What a price says about the owner, and what may not be offered here: once for all rows. */}
-        {draft.options.some((option) => option.priceMode !== "free") ? (
+        {/* What a price says about the owner, and what it has to hold: once for all rows. */}
+        {paid ? (
           <p id={priceHintId} className="text-caption text-pretty text-fg-secondary" data-price-hint="">
             {t("priceHint")}
           </p>
@@ -614,6 +642,14 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
           {t("addOption")}
         </Button>
       </fieldset>
+      {paid ? (
+        <WithdrawalChoice
+          law={law}
+          value={draft.withdrawal}
+          urgent={draft.options.some((option) => option.priceMode === "fixed" && offer.places.some((place) => place.id === option.placeId && place.kind === "visit"))}
+          onValue={(withdrawal) => set({ withdrawal })}
+        />
+      ) : null}
       <TextAreaInput label={t("description")} hint={t("descriptionHint")} value={draft.description} onValue={(description) => set({ description })} max={300} />
       <Disclosure summary={t("more")}>
         <div className="grid min-w-0 gap-4 pt-3">
@@ -640,6 +676,31 @@ function ServiceSheet({ offer, service, onClose, onSave }: { offer: Offer; servi
         </div>
       </Disclosure>
     </EditSheet>
+  );
+}
+
+/**
+ * Whether a paid service's contract can be withdrawn from. The urgent repair is there only for a paid home visit (or once
+ * chosen). An exception shows the law it has to meet and who answers for it.
+ */
+export function WithdrawalChoice({ law, value, urgent, onValue }: { law: ExceptionLaw; value: WithdrawalRight; urgent: boolean; onValue: (value: WithdrawalRight) => void }) {
+  const t = useTranslations("app.bookings.services.withdrawal");
+  const rights: WithdrawalRight[] = ["standard", "leisure", ...(urgent || value === "urgent" ? (["urgent"] as const) : [])];
+  return (
+    <div className="grid min-w-0 gap-3" data-withdrawal={value}>
+      <Select size="auto" label={t("label")} value={value} onValueChange={onValue} options={rights.map((right) => ({ value: right, label: t(right) }))} hint={t(`${value}Hint`)} />
+      {value === "standard" ? null : (
+        <div className="grid min-w-0 gap-2 rounded-lg border border-line p-3 text-small">
+          <p className="font-semibold">{t("law")}</p>
+          <blockquote lang="de" dir="ltr" className="text-start text-pretty wrap-anywhere text-fg-secondary" data-withdrawal-law="">
+            {law[value]}
+          </blockquote>
+          <p className="text-pretty" data-withdrawal-warn="">
+            {t("warn")}
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 

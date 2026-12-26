@@ -64,6 +64,14 @@ test.describe("the launch check on the local stack @real @global", () => {
     await run(script);
   };
 
+  /** The contract's newest version counts already, whatever today is: until its day creators accept the one before it. */
+  const contractCounts = async () => {
+    const next = await run("select 'day', to_json(v.published_at) #>> '{}', v.version from public.booking_dpa_versions v where v.published_at > now();");
+    for (const [, day = "", version = ""] of next.rows.map((row) => row.split("|"))) {
+      await change(`update public.booking_dpa_versions set published_at = now() - interval '1 minute' where version = ${literal(version)};`, `update public.booking_dpa_versions set published_at = ${literal(day)} where version = ${literal(version)};`);
+    }
+  };
+
   test("names what is missing in the database, each on its line", async ({ baseURL }) => {
     await setMfaRequired(false);
     back.push(await setHeartbeat("bookings", { ok: 20, run: 20 }));
@@ -84,6 +92,7 @@ test.describe("the launch check on the local stack @real @global", () => {
 
   test("is content with a stack that has everything; only the owner's release may be missing", async ({ baseURL }) => {
     await setMfaRequired(true);
+    await contractCounts();
     const { code, out } = await launchCheck(baseURL);
     expect(out).not.toContain("FIX");
     expect(out).toContain("Migrations: all");
@@ -116,13 +125,29 @@ test.describe("the launch check on the local stack @real @global", () => {
 
   test("is ready once the texts are released too: a stand-in for the owner's release, everything else as it is", async ({ baseURL }) => {
     await setMfaRequired(true);
+    await contractCounts();
     const { code, out, last } = await released(baseURL, true);
     expect({ code, last }, out).toEqual({ code: 0, last: "ready" });
     expect(out).toContain("The legal texts are on the live site and released by the owner");
   });
 
+  test("waits for the owner while new bookings are stopped, and until the day of the contract's version (ADR 0143)", async ({ baseURL }) => {
+    await setMfaRequired(true);
+    await contractCounts();
+    await change("update public.team_settings set bookings_stopped = true;", "update public.team_settings set bookings_stopped = false;");
+    const stopped = await released(baseURL, true);
+    expect(stopped.out).toMatch(/^OWNER +New bookings are stopped/m);
+    expect({ code: stopped.code, waiting: stopped.last?.split(":")[0] }, stopped.out).toEqual({ code: 3, waiting: "waiting" });
+    await run("update public.team_settings set bookings_stopped = false;");
+    await run("update public.booking_dpa_versions set published_at = now() + interval '2 days' where version = (select v.version from public.booking_dpa_versions v order by v.published_at desc, v.version desc limit 1);");
+    const early = await released(baseURL, true);
+    expect(early.out).toMatch(/^OWNER +The contract's version \S+ counts from \d{4}-\d{2}-\d{2} on\./m);
+    expect(early.code, early.out).toBe(3);
+  });
+
   test("is not ready while the texts are not on the live site, whatever its menu says", async ({ baseURL }) => {
     await setMfaRequired(true);
+    await contractCounts();
     const { code, out, last } = await released(baseURL, false);
     expect({ code, last }, out).toEqual({ code: 1, last: "not ready: 1 thing to fix" });
     expect(out).toContain("legal texts the live site does not show (/de/avv, /de/datenschutz, /de/agb)");

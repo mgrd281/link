@@ -2,7 +2,7 @@
 
 import { useId, type CSSProperties, type ReactNode } from "react";
 
-import type { ManageAct, ManageAuth, ManageCreator, ManageMessage, ManageScreen } from "./model";
+import { REVOKE_MAX, type ManageAct, type ManageAuth, type ManageCreator, type ManageFact, type ManageMessage, type ManageRetry, type ManageScreen, type RevokeField, type RevokeInput } from "./model";
 
 /**
  * Draws a manage screen made on the server (screens.ts), in the product tone: plain, every word and time already in
@@ -27,29 +27,36 @@ export interface ManageGlyphs {
   info: ReactNode;
   warning: ReactNode;
   success: ReactNode;
+  /** Beside a field's problem, in the words' own colour. */
+  error: ReactNode;
 }
 
 const LINK =
   "inline-flex min-h-touch-target items-center gap-2 justify-self-start rounded-sm text-body font-semibold text-link transition-colors duration-micro hover:text-fg focus-visible:focus-ring motion-reduce:transition-none";
 
-/** The kit Button's base (button.tsx `BASE`). */
+/** The kit Button's base (button.tsx `BASE`), its words free to wrap: with letters at 200 % they are wider than a phone. */
 const BUTTON =
-  "group/button relative inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap font-medium transition-[background-color,border-color,color,scale,translate] duration-micro ease-standard focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none disabled:pointer-events-none disabled:opacity-disabled aria-disabled:pointer-events-none aria-disabled:opacity-disabled data-loading:pointer-events-none forced-colors:border forced-colors:border-transparent";
+  "group/button relative inline-flex select-none items-center justify-center gap-2 font-medium transition-[background-color,border-color,color,scale,translate] duration-micro ease-standard focus-visible:focus-ring active:scale-pressed motion-reduce:active:scale-none disabled:pointer-events-none disabled:opacity-disabled aria-disabled:pointer-events-none aria-disabled:opacity-disabled data-loading:pointer-events-none forced-colors:border forced-colors:border-transparent";
 /** Its variants at size md (the framed one with its larger touch extension), and the ghost at size sm. */
 const BUTTON_MD = {
-  primary: `${BUTTON} rounded-md bg-primary text-primary-fg hover:bg-primary-hover active:bg-primary-pressed h-control-md px-4 text-small before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden`,
-  secondary: `${BUTTON} rounded-md border-line-strong bg-surface text-fg hover:bg-hover hover:border-line-input active:bg-pressed border h-control-md px-4 text-small before:absolute before:inset-x-0 pointer-fine:before:hidden before:-inset-y-1`,
-  ghost: `${BUTTON} rounded-md text-fg hover:bg-hover active:bg-pressed bg-transparent h-control-md px-4 text-small before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden`,
+  primary: `${BUTTON} rounded-md bg-primary text-primary-fg hover:bg-primary-hover active:bg-primary-pressed min-h-control-md px-4 py-1 text-small before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden`,
+  secondary: `${BUTTON} rounded-md border-line-strong bg-surface text-fg hover:bg-hover hover:border-line-input active:bg-pressed border min-h-control-md px-4 py-1 text-small before:absolute before:inset-x-0 pointer-fine:before:hidden before:-inset-y-1`,
+  ghost: `${BUTTON} rounded-md text-fg hover:bg-hover active:bg-pressed bg-transparent min-h-control-md px-4 py-1 text-small before:absolute before:inset-x-0 before:-inset-y-0.5 pointer-fine:before:hidden`,
 } as const;
-const BUTTON_GHOST_SM = `${BUTTON} text-fg hover:bg-hover active:bg-pressed bg-transparent h-control-sm rounded-sm px-3 text-small before:absolute before:inset-x-0 before:-inset-y-2 pointer-fine:before:hidden`;
+const BUTTON_GHOST_SM = `${BUTTON} shrink-0 text-fg hover:bg-hover active:bg-pressed bg-transparent h-control-sm rounded-sm px-3 text-small before:absolute before:inset-x-0 before:-inset-y-2 pointer-fine:before:hidden`;
 
 /** The kit's field frame and its words (field-shell.tsx, text-area.tsx). */
 const FIELD_LABEL = "text-small font-medium text-fg";
-const FIELD_FRAME =
-  "group/field flex items-center gap-2 border text-fg transition-[border-color,background-color] duration-micro ease-standard rounded-md border-line-input bg-surface-elevated hover:border-fg-tertiary focus-within:border-focus focus-within:focus-field h-control-md px-3";
+const FIELD_BOX = "group/field flex items-center gap-2 border text-fg transition-[border-color,background-color] duration-micro ease-standard rounded-md focus-within:focus-field h-control-md px-3";
+const FIELD_FRAME = `${FIELD_BOX} border-line-input bg-surface-elevated hover:border-fg-tertiary focus-within:border-focus`;
+/** The same with a problem (`fieldFrame`): its line, fill and focus in the danger role, and the words say what is missing. */
+const FIELD_WRONG = "border-danger-strong bg-danger-subtle [--color-focus:var(--color-danger-strong)] focus-within:border-danger-strong";
 const FIELD_INPUT = "h-full w-0 min-w-0 flex-1 bg-transparent text-start text-inherit outline-none disabled:cursor-not-allowed placeholder:text-fg-tertiary";
-const FIELD_AREA =
-  "w-full min-w-0 resize-none border px-4 py-3 text-start text-body outline-none transition-[border-color,background-color] duration-micro ease-standard lg:pointer-fine:px-3 lg:pointer-fine:py-2 rounded-md text-fg placeholder:text-fg-tertiary focus-visible:focus-field disabled:cursor-not-allowed disabled:opacity-disabled border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus";
+/** An entry of the error summary leads to a field: it stops below the page's header, with its label. */
+const FIELD_ROOM = "scroll-mt-32";
+const FIELD_AREA_BOX =
+  "w-full min-w-0 resize-none border px-4 py-3 text-start text-body outline-none transition-[border-color,background-color] duration-micro ease-standard lg:pointer-fine:px-3 lg:pointer-fine:py-2 rounded-md text-fg placeholder:text-fg-tertiary focus-visible:focus-field disabled:cursor-not-allowed disabled:opacity-disabled";
+const FIELD_AREA = `${FIELD_AREA_BOX} border-line-input bg-surface-elevated hover:border-fg-tertiary focus-visible:border-focus`;
 
 /** The kit Banner's frame and title by status (banner.tsx). */
 const BANNER = "flex flex-wrap items-start gap-x-3 gap-y-2 border px-4 py-3 text-small rounded-card text-fg";
@@ -82,13 +89,19 @@ function Acts({ acts, glyphs }: { acts: ManageAct[]; glyphs: ManageGlyphs }) {
   );
 }
 
-function Messages({ messages, glyphs }: { messages: ManageMessage[]; glyphs: ManageGlyphs }) {
+/** `retry`: the link's opening once more, by the island alone: a submit button here would take the form's Enter key. */
+function Messages({ messages, glyphs, retry }: { messages: ManageMessage[]; glyphs: ManageGlyphs; retry?: { label: string; run: () => void } | null }) {
   return messages.map((message) => (
     <div key={message.key} {...(message.done ? { "data-manage-done": message.key } : { "data-manage-notice": message.key })}>
       <div role={message.done ? "status" : "alert"} data-status={message.tone} className={`${BANNER} ${BANNER_TONE[message.tone].frame}`}>
         {glyphs[message.tone]}
         <div className="grid min-w-0 flex-1 gap-0.5">
-          <p className={`font-semibold ${BANNER_TONE[message.tone].title}`}>{message.text}</p>
+          <p className={`font-semibold wrap-anywhere ${BANNER_TONE[message.tone].title}`}>{message.text}</p>
+          {retry ? (
+            <button type="button" onClick={retry.run} className={`${BUTTON_MD.secondary} mt-2 justify-self-start`} data-manage-again="">
+              {retry.label}
+            </button>
+          ) : null}
         </div>
       </div>
     </div>
@@ -113,23 +126,73 @@ function Field({ label, hint, name, value }: { label: string; hint: string; name
   );
 }
 
-function Area({ label, hint, name }: { label: string; hint: string; name: string }) {
+function Area({ label, hint, name, value }: { label: string; hint: string; name: string; value: string }) {
   const id = useId();
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className={FIELD_LABEL}>
         {label}
       </label>
-      <textarea id={id} name={name} rows={3} maxLength={300} aria-describedby={`${id}-message`} className={FIELD_AREA} />
-      <div id={`${id}-message`} className="text-small">
+      <textarea id={id} name={name} defaultValue={value} rows={3} maxLength={300} aria-describedby={`${id}-message`} className={FIELD_AREA} />
+      <div id={`${id}-message`} className="text-small wrap-anywhere">
         <span className="block font-regular text-fg-secondary">{hint}</span>
       </div>
     </div>
   );
 }
 
+/** How each field of the withdrawal form is typed: the browser's own help for a name and an address. */
+const REVOKE_INPUT: Record<RevokeField, { type: "text" | "email"; autoComplete: string; dir: "auto" | "ltr" }> = {
+  name: { type: "text", autoComplete: "name", dir: "auto" },
+  contract: { type: "text", autoComplete: "off", dir: "auto" },
+  creator: { type: "text", autoComplete: "off", dir: "auto" },
+  email: { type: "email", autoComplete: "email", dir: "ltr" },
+};
+
+/** A field of the withdrawal form: its label, the hint, and the problem beside it (the error summary leads here). */
+function RevokeText({ field, glyph }: { field: RevokeInput; glyph: ReactNode }) {
+  const id = `field-${field.name}`;
+  const { type, autoComplete, dir } = REVOKE_INPUT[field.name];
+  const shared = {
+    id,
+    name: field.name,
+    defaultValue: field.value,
+    autoComplete,
+    dir,
+    required: true,
+    maxLength: REVOKE_MAX[field.name],
+    "aria-invalid": field.error ? true : undefined,
+    "aria-describedby": field.hint || field.error ? `${id}-message` : undefined,
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <label htmlFor={id} className={FIELD_LABEL}>
+        {field.label}
+      </label>
+      {field.name === "contract" ? (
+        <textarea rows={2} {...shared} className={`${FIELD_ROOM} ${field.error ? `${FIELD_AREA_BOX} ${FIELD_WRONG}` : FIELD_AREA}`} />
+      ) : (
+        <div className={field.error ? `${FIELD_BOX} ${FIELD_WRONG}` : FIELD_FRAME}>
+          <input type={type} {...shared} className={`${FIELD_ROOM} ${FIELD_INPUT}`} />
+        </div>
+      )}
+      {field.hint || field.error ? (
+        <div id={`${id}-message`} className="grid gap-1 text-small wrap-anywhere">
+          {field.error ? (
+            <span className="flex items-start gap-2 text-danger-strong">
+              {glyph}
+              {field.error}
+            </span>
+          ) : null}
+          {field.hint ? <span className="block font-regular text-fg-secondary">{field.hint}</span> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Times to choose from, as radios grouped by part of the day (the kit's TimeSlotGroup). */
-function Times({ legend, note, periods, glyphs }: { legend: string; note?: string | undefined; periods: { label: string; slots: { value: string; label: string }[] }[]; glyphs: ManageGlyphs }) {
+function Times({ legend, note, periods, picked, glyphs }: { legend: string; note?: string | undefined; picked: string; periods: { label: string; slots: { value: string; label: string }[] }[]; glyphs: ManageGlyphs }) {
   const id = useId();
   return (
     <fieldset aria-describedby={note ? `${id}-note` : undefined} className="@container grid min-w-0 gap-4 text-fg">
@@ -149,7 +212,7 @@ function Times({ legend, note, periods, glyphs }: { legend: string; note?: strin
           <div className="grid grid-cols-3 gap-2 @preview-compact:grid-cols-4 @prose:grid-cols-6">
             {period.slots.map((slot) => (
               <label key={slot.value} className={SLOT}>
-                <input type="radio" className="sr-only" name="startsAt" value={slot.value} />
+                <input type="radio" className="sr-only" name="startsAt" value={slot.value} defaultChecked={slot.value === picked} />
                 <span className="flex items-center gap-1">
                   {glyphs.check}
                   <span>{slot.label}</span>
@@ -188,7 +251,7 @@ function Creator({ creator }: { creator: ManageCreator }) {
           </span>
         )}
       </span>
-      <h1 id="manage-title" tabIndex={-1} className="min-w-0 text-h2 text-balance focus:outline-none">
+      <h1 id="manage-title" tabIndex={-1} className="min-w-0 scroll-mt-20 text-h2 text-balance wrap-anywhere focus:outline-none">
         {creator.title}
       </h1>
     </div>
@@ -222,16 +285,40 @@ function WeekButton({ step, glyph }: { step: { op: string; label: string } | nul
   );
 }
 
-export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: ManageGlyphs }) {
+/** What a booking is about, or what was declared: label and value, the visitor's own words kept in their direction. */
+function Facts({ facts }: { facts: ManageFact[] }) {
+  return (
+    <dl className="grid gap-3 rounded-lg border border-line bg-surface p-4">
+      {facts.map((fact) => (
+        <div key={fact.label} className="grid min-w-0 gap-0.5">
+          <dt className="text-small text-fg-secondary">{fact.label}</dt>
+          <dd className="text-body font-medium wrap-anywhere">
+            {fact.status ? (
+              <span data-manage-status={fact.status}>{fact.value}</span>
+            ) : (
+              <bdi dir={fact.ltr ? "ltr" : undefined} className={fact.ltr ? "tabular-nums" : undefined}>
+                {fact.value}
+              </bdi>
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** `pending`: the form is on its way, so its button says so and takes no second tap. `again` opens the address's link once more. */
+export function ManageView({ screen, glyphs, pending = false, again }: { screen: ManageScreen; glyphs: ManageGlyphs; pending?: boolean; again?: () => void }) {
+  const retryOf = ({ label, shown }: ManageRetry) => (shown && again ? { label, run: again } : null);
   switch (screen.kind) {
     case "code":
       return (
         <Frame kind="code">
-          <h1 id="manage-title" tabIndex={-1} className="text-h1 text-balance focus:outline-none">
+          <h1 id="manage-title" tabIndex={-1} className="scroll-mt-20 text-h1 text-balance wrap-anywhere focus:outline-none">
             {screen.title}
           </h1>
           <p className="text-body text-pretty text-fg-secondary">{screen.intro}</p>
-          <Messages messages={screen.messages} glyphs={glyphs} />
+          <Messages messages={screen.messages} glyphs={glyphs} retry={retryOf(screen.retry)} />
           <Field label={screen.reference.label} hint={screen.reference.hint} name="reference" value={screen.reference.value} />
           <Field label={screen.code.label} hint={screen.code.hint} name="code" />
           <div>
@@ -245,26 +332,11 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
         <Frame kind="booking">
           <Creator creator={screen.creator} />
           <Messages messages={screen.messages} glyphs={glyphs} />
-          <dl className="grid gap-3 rounded-lg border border-line bg-surface p-4">
-            {screen.facts.map((fact) => (
-              <div key={fact.label} className="grid gap-0.5">
-                <dt className="text-small text-fg-secondary">{fact.label}</dt>
-                <dd className="text-body font-medium">
-                  {fact.status ? (
-                    <span data-manage-status={fact.status}>{fact.value}</span>
-                  ) : (
-                    <bdi dir={fact.ltr ? "ltr" : undefined} className={fact.ltr ? "tabular-nums" : undefined}>
-                      {fact.value}
-                    </bdi>
-                  )}
-                </dd>
-              </div>
-            ))}
-          </dl>
+          <Facts facts={screen.facts} />
           {screen.lines.length > 0 ? (
             <div className="grid gap-1">
               {screen.lines.map((line) => (
-                <p key={line} className="text-small text-pretty text-fg-secondary">
+                <p key={line} className="text-small text-pretty wrap-anywhere text-fg-secondary">
                   {line}
                 </p>
               ))}
@@ -273,7 +345,7 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
           {screen.acts.length > 0 ? <Acts acts={screen.acts} glyphs={glyphs} /> : null}
           {screen.closed ? (
             <div className="grid gap-2" data-manage-closed="">
-              <p className="text-body text-pretty">{screen.closed.text}</p>
+              <p className="text-body text-pretty wrap-anywhere">{screen.closed.text}</p>
               {screen.closed.email || screen.closed.phone ? (
                 <div className="grid gap-1">
                   <p className="text-small font-semibold">{screen.closed.title}</p>
@@ -319,11 +391,101 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
         <Frame kind="cancel">
           <Creator creator={screen.creator} />
           <h2 className="text-h3">{screen.title}</h2>
+          <Messages messages={screen.messages} glyphs={glyphs} />
           <p className="text-body">{screen.when}</p>
-          <Area label={screen.reason.label} hint={screen.reason.hint} name="reason" />
+          <Area label={screen.reason.label} hint={screen.reason.hint} name="reason" value={screen.reason.value} />
           <input type="hidden" name="idempotencyKey" value={screen.key} />
           <Acts acts={screen.acts} glyphs={glyphs} />
+          {screen.revoke ? (
+            <div className="grid justify-items-start gap-3 border-t border-line pt-5" data-manage-instead="">
+              <p className="text-small text-pretty wrap-anywhere text-fg-secondary">{screen.revoke.text}</p>
+              <Act act={screen.revoke.act} glyphs={glyphs} />
+            </div>
+          ) : null}
           <Auth auth={screen.auth} />
+        </Frame>
+      );
+    case "revoke": {
+      const wrong = screen.fields.filter((field) => field.error !== null);
+      return (
+        <Frame kind="revoke">
+          <h1 id="manage-title" tabIndex={-1} className="scroll-mt-20 text-h1 text-balance wrap-anywhere focus:outline-none">
+            {screen.title}
+          </h1>
+          <p className="text-body text-pretty wrap-anywhere text-fg-secondary">{screen.intro}</p>
+          <Messages messages={screen.messages} glyphs={glyphs} retry={retryOf(screen.retry)} />
+          {wrong.length > 0 ? (
+            // Takes the focus after a sent form (island.tsx); without JavaScript `autofocus` can, as on step 3 of the flow.
+            // eslint-disable-next-line jsx-a11y/no-autofocus -- the summary of a refused form, never an initial page
+            <div id="manage-errors" tabIndex={-1} role="alert" autoFocus className={`${BANNER} scroll-mt-20 border-transparent bg-danger-subtle focus-visible:focus-ring`}>
+              <p className="font-semibold text-danger-strong">{screen.errorsTitle}</p>
+              <ul className="grid w-full gap-1 wrap-anywhere">
+                {wrong.map((field) => (
+                  <li key={field.name}>
+                    <a href={`#field-${field.name}`} className={LINK}>
+                      {field.error}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          {screen.fields.map((field) => (
+            <RevokeText key={field.name} field={field} glyph={glyphs.error} />
+          ))}
+          <div className="grid text-small text-pretty wrap-anywhere text-fg-secondary" data-revoke-privacy="">
+            <p>{screen.privacy.text}</p>
+            {/* A page of its own, so nothing typed is lost. */}
+            <a href={screen.privacy.href} target="_blank" rel="noopener" className={LINK}>
+              {screen.privacy.label}
+            </a>
+          </div>
+          <p className="text-body font-medium text-pretty" data-revoke-statement="">
+            {screen.statement}
+          </p>
+          <div>
+            <button type="submit" name="op" value={screen.submit.op} aria-disabled={pending || undefined} className={BUTTON_MD.primary}>
+              {pending ? screen.sending : screen.submit.label}
+            </button>
+          </div>
+          <div className="grid gap-2 border-t border-line pt-5">
+            <p className="text-small text-pretty text-fg-secondary">{screen.free}</p>
+            {screen.linkyo ? (
+              <a href={screen.linkyo.href} className={LINK} data-revoke-linkyo="">
+                {screen.linkyo.label}
+              </a>
+            ) : null}
+          </div>
+          <input type="hidden" name="idempotencyKey" value={screen.key} />
+          <input type="hidden" name="handle" value={screen.handle} />
+          {screen.auth ? <Auth auth={screen.auth} /> : null}
+        </Frame>
+      );
+    }
+    case "revoked":
+      return (
+        <Frame kind="revoked">
+          <h1 id="manage-title" tabIndex={-1} className="scroll-mt-20 text-h1 text-balance wrap-anywhere focus:outline-none">
+            {screen.title}
+          </h1>
+          <div className="grid gap-2 text-body text-pretty wrap-anywhere">
+            <p className="font-medium" data-revoke-received="">
+              {screen.received}
+            </p>
+            {screen.lines.map((line) => (
+              <p key={line}>{line}</p>
+            ))}
+          </div>
+          {screen.back && screen.auth ? (
+            <div>
+              <Act act={screen.back} glyphs={glyphs} />
+              <Auth auth={screen.auth} />
+            </div>
+          ) : null}
+          <h2 className="text-h3">{screen.content.title}</h2>
+          <Facts facts={screen.content.facts} />
+          <p className="text-body font-medium text-pretty">{screen.content.statement}</p>
+          <p className="text-small text-pretty wrap-anywhere text-fg-secondary">{screen.contact}</p>
         </Frame>
       );
     case "forget":
@@ -331,7 +493,9 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
         <Frame kind="forget">
           <Creator creator={screen.creator} />
           <h2 className="text-h3">{screen.title}</h2>
+          <Messages messages={screen.messages} glyphs={glyphs} />
           <p className="text-body text-pretty">{screen.body}</p>
+          {screen.proof ? <p className="text-body text-pretty">{screen.proof}</p> : null}
           <Acts acts={screen.acts} glyphs={glyphs} />
           <Auth auth={screen.auth} />
         </Frame>
@@ -356,7 +520,7 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
             {screen.pinned}
           </p>
           <Messages messages={screen.messages} glyphs={glyphs} />
-          {screen.nearest ? <Times legend={screen.nearest.legend} periods={[{ label: "", slots: screen.nearest.slots }]} glyphs={glyphs} /> : null}
+          {screen.nearest ? <Times legend={screen.nearest.legend} periods={[{ label: "", slots: screen.nearest.slots }]} picked={screen.picked} glyphs={glyphs} /> : null}
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-2">
               <WeekButton step={screen.previous} glyph={glyphs.previous} />
@@ -381,7 +545,7 @@ export function ManageView({ screen, glyphs }: { screen: ManageScreen; glyphs: M
             </ul>
           </div>
           {screen.times ? (
-            <Times legend={screen.times.legend} note={screen.times.note} periods={screen.times.periods} glyphs={glyphs} />
+            <Times legend={screen.times.legend} note={screen.times.note} periods={screen.times.periods} picked={screen.picked} glyphs={glyphs} />
           ) : (
             <p className="text-body text-fg-secondary" data-manage-no-times="">
               {screen.empty}

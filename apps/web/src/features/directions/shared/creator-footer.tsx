@@ -13,7 +13,8 @@ export type { CreatorFooterLinks };
  * address for the report form, the sign-up "Made with Linkyo" starts); without them (the dashboard's
  * previews, the samples) the footer leads to the same pages on the origin it is served from.
  * A page whose media kit is public leads to it first, above "Made with Linkyo" (`links.kit`, ADR 0095):
- * its words arrive with the link, drawn on the server, so no kit message reaches a client bundle.
+ * its words arrive with the link, drawn on the server, so no kit message reaches a client bundle. A page
+ * with paid appointments leads to the form "Vertrag widerrufen" before that (`links.revoke`), likewise.
  * `tone="inverse"` (Laufbahn's closing Kontakt band, ADR 0069 round 6): on ink, the words in the
  * secondary white, white under the pointer, and the white focus ring.
  *
@@ -63,6 +64,15 @@ export function CreatorFooter({
       {t("madeWith")}
     </a>
   ) : null;
+  const strong = inverse
+    ? cn(link, "gap-2 text-small font-semibold")
+    : "min-h-touch-target text-small text-creator-accent-text duration-micro hover:text-creator-fg focus-visible:focus-ring inline-flex items-center gap-2 rounded-xs px-2 font-semibold transition-colors motion-reduce:transition-none";
+  const kitLink = to.kit ? (
+    <a data-kit-link href={to.kit.href} className={strong}>
+      <Icon icon={mediaKitIcon} size="sm" className="shrink-0" />
+      {to.kit.label}
+    </a>
+  ) : null;
   return (
     <footer
       className={cn(
@@ -70,22 +80,19 @@ export function CreatorFooter({
         className,
       )}
     >
-      {/* The kit's link shares the credit's slot, so a footer without one keeps its place in React's tree (and the
-          ids inside it, such as the logo's mask): pages without a kit render exactly as before. */}
-      {to.kit ? (
+      {/* These links share the credit's slot, so a footer without one keeps its place in React's tree (and the ids
+          inside it, such as the logo's mask): pages without a kit or a paid appointment render exactly as before. */}
+      {to.revoke ? (
         <>
-          <a
-            data-kit-link
-            href={to.kit.href}
-            className={
-              inverse
-                ? cn(link, "gap-2 text-small font-semibold")
-                : "min-h-touch-target text-small text-creator-accent-text duration-micro hover:text-creator-fg focus-visible:focus-ring inline-flex items-center gap-2 rounded-xs px-2 font-semibold transition-colors motion-reduce:transition-none"
-            }
-          >
-            <Icon icon={mediaKitIcon} size="sm" className="shrink-0" />
-            {to.kit.label}
+          <a data-revoke-link href={to.revoke.href} className={strong}>
+            {to.revoke.label}
           </a>
+          {kitLink}
+          {creditLink}
+        </>
+      ) : kitLink ? (
+        <>
+          {kitLink}
           {creditLink}
         </>
       ) : (

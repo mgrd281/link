@@ -1,11 +1,13 @@
 import { isKind } from "@linkyo/blocks/kinds";
+import type { ReactNode } from "react";
 
 /**
  * Where a creator page's footer leads (audit items 43 and 44, ADR 0094): Linkyo's privacy notice for
  * creator pages, the report form (DSA Art. 16) with the page's address filled in, the creator's own
  * imprint on the page (only once they filled it in), and "Made with Linkyo", which starts a page of
  * one's own on Linkyo's site. Every one is a real destination: no footer link is an in-page "#…" that
- * leads nowhere. A page whose media kit is public also leads to it, first (ADR 0095).
+ * leads nowhere. A page whose media kit is public also leads to it (ADR 0095), and one that offers paid
+ * appointments to the form "Vertrag widerrufen", before everything else.
  */
 export interface CreatorFooterLinks {
   imprint?: string | undefined;
@@ -19,6 +21,11 @@ export interface CreatorFooterLinks {
    * reaches a client bundle.
    */
   kit?: CreatorFooterLink | undefined;
+  /**
+   * "Vertrag widerrufen" (§ 356a BGB): the form for this creator's visitors, while paid appointments are offered or a time
+   * to withdraw still runs (`public_page_extras()`, features/bookings/manage/revoke-link.tsx).
+   */
+  revoke?: { href: string; label: ReactNode } | undefined;
 }
 
 /** A footer link with its own words. */
@@ -47,7 +54,7 @@ export function creditHref({ site = "", locale, from, kind, look }: { site?: str
  * A creator page's footer links. `site` is Linkyo's own origin (`siteUrl().origin` on the server; ""
  * for paths on the origin the page is served from, as in the dashboard's previews and the samples);
  * `address` the page's own address, which the report form takes (without one the form starts empty);
- * `kit` the page's media kit, passed through as the route found it.
+ * `kit` the page's media kit and `revoke` its form "Vertrag widerrufen", passed through as the route found them.
  */
 export function creatorFooterLinks({
   site = "",
@@ -58,6 +65,7 @@ export function creatorFooterLinks({
   kind,
   look,
   kit,
+  revoke,
 }: {
   site?: string | undefined;
   locale: string;
@@ -67,6 +75,7 @@ export function creatorFooterLinks({
   kind?: string | undefined;
   look?: string | undefined;
   kit?: CreatorFooterLink | undefined;
+  revoke?: CreatorFooterLinks["revoke"];
 }): CreatorFooterLinks {
   return {
     ...(imprint ? { imprint } : {}),
@@ -74,5 +83,6 @@ export function creatorFooterLinks({
     report: `${site}/${locale}/melden${address ? `?url=${encodeURIComponent(address)}` : ""}`,
     credit: creditHref({ site, locale, from, kind, look }),
     ...(kit ? { kit } : {}),
+    ...(revoke ? { revoke } : {}),
   };
 }

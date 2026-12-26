@@ -408,15 +408,15 @@ jobs:
       - run: pnpm --filter @linkyo/web exec playwright install --with-deps chromium
       - run: mkdir -p apps/web/.mail
       - name: The booking specs against the local stack
-        run: pnpm --filter @linkyo/web exec playwright test e2e/bookings- e2e/booking-flow-app e2e/booking-manage-app e2e/booking-action-real e2e/creator-live-real --grep @real --project desktop
+        run: pnpm --filter @linkyo/web exec playwright test e2e/bookings- e2e/booking-flow-app e2e/booking-manage-app e2e/booking-withdraw-app e2e/booking-action-real e2e/creator-live-real --grep @real --project desktop
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail
       # The visitor's booking flow and the manage page on a phone as well (plan B4 items 1 and 2): taps, widths, the
       # step-2 bar and the keyboard; the setup from the welcome flow (plan B6 items 3 and 7), phone first; and Optionen ›
       # Kalender (plan B7); and the website's booking lines (plan B8).
-      - name: The booking flow, the manage page, the setup, the calendars and the site's lines on a phone against the local stack
-        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app e2e/booking-manage-app e2e/bookings-setup-real-app e2e/bookings-calendars-real-app e2e/bookings-site-real-app --grep @real --project mobile
+      - name: The booking flow, the manage page, the withdrawal, the setup, the calendars and the site's lines on a phone against the local stack
+        run: pnpm --filter @linkyo/web exec playwright test e2e/booking-flow-app e2e/booking-manage-app e2e/booking-withdraw-app e2e/bookings-setup-real-app e2e/bookings-calendars-real-app e2e/bookings-site-real-app --grep @real --project mobile
         env:
           E2E_SUPABASE: 1
           EMAIL_CAPTURE_DIR: ${{ github.workspace }}/apps/web/.mail

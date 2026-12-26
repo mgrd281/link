@@ -30,15 +30,18 @@ import { touchSegmented } from "@/lib/touch";
 import { agendaSections, byService, serviceTitles } from "./agenda";
 import { reasonWord } from "./agreement";
 import { useBookings } from "./context";
+import { PaidNote } from "./paid-note";
 import { bookingsPaneHref } from "./panes";
 import { FreshChip, StatusChip } from "./status";
 import { BOOKING_FILTERS, type BookingFilter, type BookingRow, type BookingsState } from "./types";
 import { dayWords, weekdayWords } from "./ui";
 import { WeekView } from "./time-grid";
+import { WithdrawalsCard } from "./withdrawals-card";
 import { useBookingWords } from "./words";
 
 /*
- * Übersicht (ADR 0110 §14): the gate's state when visitors cannot book, the filter Anstehend · Anfragen · Vergangen ·
+ * Übersicht (ADR 0110 §14): the gate's state when visitors cannot book, or cannot book what costs something yet, the
+ * declarations of withdrawal that wait (`WithdrawalsCard`), the filter Anstehend · Anfragen · Vergangen ·
  * Abgesagt, the search (sent in the request's body, never in an address), the service filter, "Gehe zu Datum", the
  * week from `md` in landscape and from `lg`, and the agenda grouped Heute, Morgen, Diese Woche, Später. Bookings that
  * arrive while it is open are marked "Neu" and announced once.
@@ -48,6 +51,8 @@ interface Loaded {
   items: BookingRow[];
   next: string | null;
 }
+
+const LIST_ID = "bookings-list";
 
 /** The service filter's "Alle Leistungen" (a title is never empty, so this never names one). */
 const ALL = "";
@@ -169,6 +174,7 @@ export function OverviewPane() {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-6" data-bookings-overview>
       {state && !state.open ? <GateNotice state={state} /> : null}
+      {state?.paid.reason && !state.reasons.includes(state.paid.reason) ? <PaidNote reason={state.paid.reason} /> : null}
       {/* The place's empty state opens the setup sheet while no service can be booked (ADR 0110 §14). */}
       {state?.reasons.includes("services") ? (
         <Card size="sm" className="grid justify-items-start gap-3" data-setup-door>
@@ -179,8 +185,9 @@ export function OverviewPane() {
         </Card>
       ) : null}
       {failure === "offline" ? <Banner status="info" title={t("offline")} /> : null}
+      <WithdrawalsCard fallbackId={LIST_ID} />
 
-      <div className="grid min-w-0 gap-3">
+      <div id={LIST_ID} tabIndex={-1} className="grid min-w-0 gap-3 outline-none">
         <Segmented
           label={t("filter.label")}
           value={filter}

@@ -252,6 +252,20 @@ The migrations in `supabase/migrations/`, in order (the hosted project has 1 to 
     of the contract; and a "no" to the narrower question about health is asked again, now with professional secrecy) — local
     only. Needs 38. It changes no table, function or right. Rollback: the block in the file's header, only while nobody
     accepted `2026-12-25`; the answers it reset are asked again.
+40. `20270103100000_booking_withdrawal.sql` ([ADR 0143](DECISIONS/0143-withdrawal-for-appointments.md): paid appointments
+    and the withdrawal from them. New: the tables `booking_agreements` (what a paid booking agreed, as it was shown) and
+    `booking_withdrawals` (every declaration), both kept 13 months and closed to every client; `booking_withdraw()` for the
+    server; `my_booking_withdrawals()`, `my_booking_agreements()` and `booking_withdrawal_done()` for the creator;
+    `booking_services.withdrawal`; and the switch `team_settings.bookings_stopped`. Fifteen functions of 20, 22, 25, 26, 30
+    and 38 are replaced whole, with the same names and rights: only fixed prices and free appointments are offered, a paid
+    one only with a telephone number in the legal notice and words on how to pay, and nothing is booked that changed while
+    it was read) — local only. Needs 39. It may run while the site is in use: well under a second, or it stops after 5
+    seconds with nothing changed. The web release before it goes on working with it. Rollback: the block in the file's
+    header, only while no paid booking and no withdrawal exists; afterwards the two tables are proof that has to be kept.
+41. `20270104100000_booking_terms_2027_01_15.sql` (ADR 0143: the version `2027-01-15` of the contract for data processing and
+    of the AGB part "Terminbuchung", the one that covers paid bookings; one row) — local only. Needs 40, and the release whose
+    site shows both texts. The version counts from the start of its day; the one before counts for 30 days more. Rollback: one
+    line in the file's header, only while nobody accepted it.
 
 #### The Vault entries of the bookings job (O.7d)
 
@@ -345,6 +359,8 @@ check fails stops the order.
 | 26 | `20261231110000_prepared_pages.sql` (ADR 0141, programme H3.4), after step 16. It only adds, so it may run while the site is in use | `select has_function_privilege('authenticated', 'public.admin_prepared_pages()', 'execute') and not has_function_privilege('anon', 'public.admin_prepared_pages()', 'execute');`, `select has_function_privilege('service_role', 'public.prepared_claim(text, text, text)', 'execute') and not has_function_privilege('authenticated', 'public.prepared_claim(text, text, text)', 'execute');`, the same with `'public.queue_prepared_orphans(integer)'`, `select not has_table_privilege('authenticated', 'public.prepared_pages', 'select') and not has_table_privilege('service_role', 'public.prepared_invites', 'select');` and `select count(*) = 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'media insert prepared';`. A look by hand once somebody has time, no reason to stop: make a page under "Vorbereitete Seiten" in the team area, or press "Für das Team speichern" on a draft; then it stands under "In Arbeit", in a colleague's browser too |
 | 27 | `20270101100000_booking_ready.sql` ([ADR 0110](DECISIONS/0110-appointments.md) §9, §17), with a backup first, after step 15 and before `NEXT_PUBLIC_BOOKINGS=1`. It may run while the site is in use, best at a quiet hour: until it is through (well under a second, or up to 5 seconds each while a page or a booking is being saved) nobody can sign up, save a page, change a profile or delete an account, bookings or not; those wait and then go on, and reading is never held up but for bookings. If it stops with a lock timeout nothing has changed: run it again. From the next night on, blocked IP addresses end 6 months after they were last blocked, for the whole site; the console says so once bookings are on. First note how many that would be: `select count(*) from public.blocked_ips where created_at < now() - interval '6 months';` | `select has_table_privilege('authenticated', 'public.booking_dpa_acceptances', 'select') and not has_table_privilege('authenticated', 'public.booking_dpa_acceptances', 'insert,update,delete') and not has_table_privilege('anon', 'public.booking_dpa_acceptances', 'select') and not has_table_privilege('service_role', 'public.booking_dpa_acceptances', 'insert,update,delete,truncate');`, `select bool_and(prosrc like '%linkyo:agreement%') from pg_proc where oid in ('public.booking_owner_add(uuid,jsonb)'::regprocedure, 'public.booking_calendar_add(text,text)'::regprocedure);`, `select count(*) = 0 from public.bookings b join public.booking_settings s on s.profile_id = b.profile_id where b.retention_days is null;`, `select count(*) = 0 from public.booking_settings s where s.dpa_version is not null and not exists (select 1 from public.booking_dpa_acceptances a where a.profile_id = s.profile_id and a.version = s.dpa_version);` (false: somebody accepted the contract in the moment the file ran. Copy those acceptances too with `insert into public.booking_dpa_acceptances (profile_id, version, accepted_at) select s.profile_id, s.dpa_version, s.dpa_accepted_at from public.booking_settings s where s.dpa_version is not null and s.dpa_accepted_at is not null on conflict do nothing;`, which may run any number of times), `select prosrc like '%for key share%' from pg_proc where oid = 'public.booking_link_resend(text,text,text)'::regprocedure;`, `select count(*) = 1 from pg_trigger where tgname = 'booking_keep_days' and tgrelid = 'public.bookings'::regclass;`, `select count(*) = 1 from pg_trigger where tgname = 'booking_dpa_name' and tgrelid = 'public.sites'::regclass;` and `select prosrc like '%booking.\%%' from pg_proc where oid = 'public.booking_purge()'::regprocedure;` |
 | 28 | `20270102100000_booking_release.sql` ([ADR 0142](DECISIONS/0142-owner-releases-legal-texts.md)), after step 27, before `NEXT_PUBLIC_BOOKINGS=1`, and only when `/de/avv` answers on the live site. First: `select count(*) = 0 from public.profiles where username = 'avv';` (the file refuses to run while an account has that name). It may run while the site is in use. If it stops with a lock timeout or a foreign key, nothing has changed: run it again | `select max(version) = '2026-12-25' from public.booking_dpa_versions where published_at <= now();`, `select count(*) = 1 from public.reserved_usernames where username = 'avv';`, `select count(*) = 0 from public.profiles where username = 'avv';` (false: somebody signed up with that name in the moment the file ran; give the account another name) and `select count(*) = 0 from public.booking_settings where health_answer = 'no';` (before the flag) |
+| 29 | `20270103100000_booking_withdrawal.sql` ([ADR 0143](DECISIONS/0143-withdrawal-for-appointments.md)), with a backup first, after step 28 and before the release that takes withdrawals is deployed with `NEXT_PUBLIC_BOOKINGS=1`. It may run while the site is in use, best at a quiet hour. If it stops with a lock timeout or "deadlock detected", nothing has changed: run it again | `select not has_table_privilege('authenticated', 'public.booking_agreements', 'select') and not has_table_privilege('anon', 'public.booking_withdrawals', 'select') and not has_table_privilege('service_role', 'public.booking_withdrawals', 'insert,update,delete');`, `select has_function_privilege('service_role', 'public.booking_withdraw(jsonb)', 'execute') and not has_function_privilege('authenticated', 'public.booking_withdraw(jsonb)', 'execute') and not has_function_privilege('anon', 'public.booking_withdraw(jsonb)', 'execute');`, `select public.public_page_extras('-', 7) ? 'withdraw';`, `select count(*) = 1 from pg_trigger where tgname = 'booking_agreement_follows' and tgrelid = 'public.bookings'::regclass;` and `select bookings_stopped = false from public.team_settings;` |
+| 30 | `20270104100000_booking_terms_2027_01_15.sql` (ADR 0143), after step 29 and only when `/de/avv/2027-01-15` and `/de/agb/terminbuchung/2027-01-15` answer on the live site | `select count(*) = 1 from public.booking_dpa_versions where version = '2027-01-15';`; from the start of that day (UTC) also `select max(version) = '2027-01-15' from public.booking_dpa_versions where published_at <= now();` |
 
 Steps 13 to 15 come before `NEXT_PUBLIC_BOOKINGS=1` on production. Without 13 and 14 no booking e-mail leaves, not even
 a hold's code: `siteState().bookings` probes `booking_job_fresh()` (step 13) besides `booking_offer()` and keeps every
@@ -372,6 +388,10 @@ as before, only without them.
 Step 28 brings the version of the contract that a creator accepts. The page with its text comes first: deploy the release that
 has `/avv`, then run the step. Until it has run nobody can accept a contract, and the launch check says FIX.
 
+Steps 29 and 30 bring paid appointments with everything a consumer is entitled to. The order: step 29, the release with the
+new texts, step 30, the launch check, then the flag, and not before the version's day. With the flag off the release works
+without both steps. Until step 29 has run no line of the site speaks of bookings, whatever the flag says.
+
 "With a backup first" (step 23): on the Free plan there is none. Until Supabase Pro is booked that is the copy by hand of
 [BACKUPS.md](BACKUPS.md), section 1.
 
@@ -380,7 +400,8 @@ could put its old functions back. So take step 23 in its turn, although it needs
 `admin_customers()`. A missing file that only creates new names it calls "independent, any time after …" and names the last
 file it builds on: steps 7, 17, 18, 20, 22, 24 and 25 put nothing old back, so they may come after later ones. Step 26 does
 not either, but the check cannot tell (the file adds a policy to Storage's own table): take it in its turn. Step 27 replaces
-functions of steps 9, 11, 12 and 15: always after them. Step 28 only writes rows, after step 27. What else a step
+functions of steps 9, 11, 12 and 15: always after them. Step 28 only writes rows, after step 27. Step 29 replaces functions of
+steps 9, 11, 14, 15, 19 and 27, step 30 only writes a row: both in their turn. What else a step
 waits for (step 24: the sentence in the privacy policy) is in its row above; the check cannot know it.
 
 The flag never comes before step 4. If it does, nothing breaks: the dashboard hides the switch (the store's `PGRST200`
@@ -465,6 +486,9 @@ version of the contract in the database with the newest text of this checkout (s
 `/de/agb` name, and once bookings are on it names a legal page that still says that they are not open yet (redeploy without the build cache). Locally: `--local`, with the stack and a build
 running (`e2e/launch-bookings-real.spec.ts` and `e2e/launch-check.spec.ts` do it in CI).
 
+A version of the contract counts from its day. Until then the check says so in a line marked OWNER, and "waiting" at the end.
+It says the same while new bookings are stopped (below).
+
 **Recorded before the flag.** Three things no script can see, or that happen once:
 
 | What | Where it is described | Result |
@@ -472,6 +496,17 @@ running (`e2e/launch-bookings-real.spec.ts` and `e2e/launch-check.spec.ts` do it
 | The e-mails in real mail programs, light and dark, the invite accepted, moved and cancelled, one corporate link rewriter | B5's client matrix (`docs/PROGRAMME.md`, B5 "Owner"; ADR 0110 §25) | **Pending (O.3).** |
 | Scaleway passes `text/calendar; method=REQUEST` on unchanged | B1.4 (`docs/PROGRAMME.md`; ADR 0110 §11, "Pending (O.3)") | **Pending (O.3).** |
 | Time zones, Node against the hosted Postgres, 400 days | the line "Time zones" of the launch check | **Pending (O.7f).** |
+
+**Stopping new bookings.** With the switch, in the SQL editor:
+
+```sql
+update public.team_settings set bookings_stopped = true;   -- and false to open them again
+```
+
+Within a minute every booking page says that nothing can be booked at the moment. "Dein Termin", cancellations, withdrawals and
+every e-mail go on. **Once a paid appointment has been booked, `NEXT_PUBLIC_BOOKINGS` stays on:** without it `/termin` and the
+job that sends the e-mails are gone, and the form "Vertrag widerrufen" has to stay reachable for 12 months and 14 days after the
+last contract (§§ 356, 356a BGB, [ADR 0143](DECISIONS/0143-withdrawal-for-appointments.md)).
 
 **Rolling manual publishing back.** Never by unsetting the flag alone: `public_page()` serves a published copy whenever
 `public.site_releases` has a row for the account, flag or not. With the flag gone, those creators keep a frozen page
@@ -505,7 +540,7 @@ table is there since the first eight. Check them under Database → Cron Jobs, o
 | `linkyo-purge-reports` (migration 14) | daily 03:53 | reports of pages (ADR 0092): 180 days after the decision the reporter's name, e-mail address, words and link are emptied; the row stays, so the counts do |
 | `linkyo-event-feeds-sweep` (migration 19) | daily 03:33 | tour dates (ADR 0104): deletes a connected artist no page has named for 7 days, drops past shows from the cached lists, and the quota counters after 30 days; pure SQL, it calls no provider |
 | `linkyo-booking-tick` (migration 20) | every minute | bookings (ADR 0110 §12): holds whose code was never confirmed expire, requests nobody answered in time are declined (with the visitor's e-mail queued), confirmed bookings that have ended become completed; pure SQL, it sends nothing itself |
-| `linkyo-booking-purge` (migration 20; its rules as migration 38 replaced them) | daily 03:57 | bookings (ADR 0110 §17). **Clears the personal fields** of bookings that ended longer ago than their retention period and of cancelled ones 30 days after the cancellation. The period is the account's setting when the booking was made (default 90 days); a longer setting later holds for new bookings only, a shorter one for all. **Deletes** holds that were never confirmed after 1 day, and declined and expired bookings 30 days after they closed; cancelled ones too, but only once their date is past: until then the empty row stays, because the creator's own calendar may still hold the event, known only by the booking's id. E-mail rows past their expiry stop waiting; the content of every finished one is emptied; those without a booking go 7 days after they finished, the limits' counters after 1 day. **Busy times** go 2 days after they ended, and all of a calendar's once it has had no good read for 30 days (bookings off, the account suspended or the calendar broken); its next read is then a full one. Outside bookings it **deletes** the team's log entries about bookings (`booking.…`) after 12 months, every other entry stays, and blocked IP addresses 6 months after they were last blocked |
+| `linkyo-booking-purge` (migration 20; its rules as migrations 38 and 40 replaced them) | daily 03:57 | bookings (ADR 0110 §17). **Clears the personal fields** of bookings that ended longer ago than their retention period and of cancelled ones 30 days after the cancellation. The period is the account's setting when the booking was made (default 90 days); a longer setting later holds for new bookings only, a shorter one for all. **Deletes** holds that were never confirmed after 1 day, and declined and expired bookings 30 days after they closed; cancelled ones too, but only once their date is past: until then the empty row stays, because the creator's own calendar may still hold the event, known only by the booking's id. E-mail rows past their expiry stop waiting; the content of every finished one is emptied; those without a booking go 7 days after they finished, the limits' counters after 1 day. **What a paid booking agreed** goes 13 months after the contract (30 days after a request that led to none, with the hold when its code was never typed) and **a withdrawal** 13 months after it arrived. **Busy times** go 2 days after they ended, and all of a calendar's once it has had no good read for 30 days (bookings off, the account suspended or the calendar broken); its next read is then a full one. Outside bookings it **deletes** the team's log entries about bookings (`booking.…`) after 12 months, every other entry stays, and blocked IP addresses 6 months after they were last blocked |
 | `linkyo-booking-notify` (migration 24) | every 5 minutes | bookings (ADR 0110 §12): `worker_call('bookings')` posts to `/api/maintenance/bookings` (5 s timeout; the route answers 202 and sends the outbox, polls delivery and writes the heartbeat); posts nothing until the Vault entries above exist |
 | `linkyo-cron-history` (migration 24) | daily 04:13 | deletes `cron.job_run_details` rows older than 7 days (the tick alone writes 1,440 a day) |
 | `linkyo-booking-calendars` (migration 26) | every 15 minutes | busy calendars (ADR 0110 §13): `worker_call('booking-calendars')` posts to `/api/maintenance/booking-calendars` with the same worker secret (5 s timeout; the route answers 202, reads the due calendars of accounts with bookings on, stores their busy times and writes the heartbeat `booking-calendars`); posts nothing until the Vault entries above exist |

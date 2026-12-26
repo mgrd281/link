@@ -146,6 +146,9 @@ language sql as $$
     health_answer = excluded.health_answer;
 $$;
 
+-- The version after 2026-12-25 (20270104100000) is not part of what this file tells.
+delete from public.booking_dpa_versions where version = '2027-01-15';
+
 -- Only this file's connections are claimable (a shared stack may hold others).
 update public.connections set claim = gen_random_uuid(), claimed_until = 'infinity';
 
@@ -161,7 +164,8 @@ insert into public.sites (profile_id, onboarded, theme, page, legal)
 select pg_temp.uid(h), true, '{}', jsonb_build_object(
     'profile', jsonb_build_object('displayName', initcap(h) || ' Studio', 'visibility', jsonb_build_object('paused', false)),
     'blocks', jsonb_build_array(jsonb_build_object('id', 'web', 'type', 'link', 'title', 'Web', 'url', 'https://example.com/' || h))),
-  jsonb_build_object('name', initcap(h) || ' Muster', 'address', 'Musterstraße 1, 10115 Berlin', 'email', h || '@example.com')
+  jsonb_build_object('name', initcap(h) || ' Muster', 'address', 'Musterstraße 1, 10115 Berlin', 'email', h || '@example.com',
+    'phone', '030 1234567')
 from unnest(array['kalle', 'mona', 'olaf', 'gerd']) as t (h);
 
 -- Every write runs at Monday 1 March 2027, 08:00 in Berlin (07:00 UTC), unless a block moves the clock.
@@ -169,7 +173,7 @@ select pg_temp.clock('2027-03-01 08:00');
 
 set local role authenticated;
 select pg_temp.act_as('kalle');
-select public.booking_settings_save('{"enabled": true}', 0);
+select public.booking_settings_save('{"enabled": true, "payment_note": "Bar oder mit Karte"}', 0);
 select public.booking_places_save(jsonb_build_array(
   jsonb_build_object('kind', 'studio', 'label', 'Studio', 'detail', 'Musterstraße 1, 10115 Berlin'),
   jsonb_build_object('kind', 'visit', 'label', 'Hausbesuch', 'detail', 'Berlin Mitte', 'travel_before', 30, 'approval', 'auto')), 1);
@@ -892,7 +896,8 @@ delete from public.bookings where profile_id = pg_temp.uid('kalle');
 select is(pg_temp.error_of(format($$select public.booking_create(jsonb_build_object('handle', 'kalle-b7', 'option_id', %L,
     'starts_at', %L, 'name', 'Vera Besucherin', 'email', 'vera@example.org', 'email_hmac', %L, 'global_hmac', %L,
     'ip_key', 'ip-b7', 'locale', 'de', 'time_zone', 'Europe/Berlin', 'idempotency_key', gen_random_uuid(),
-    'request_hash', %L, 'address', 'Feldweg 7'))$$, pg_temp.opt('kalle', 'Massage', 60), pg_temp.berlin('2027-03-03 09:00'),
+    'request_hash', %L, 'address', 'Feldweg 7', 'early_text', 'Bitte schon vorher beginnen, {name}.', 'agreed',
+    jsonb_path_query_first(public.booking_offer('kalle-b7'), '$.offer.services[*].options[*].agreed')))$$, pg_temp.opt('kalle', 'Massage', 60), pg_temp.berlin('2027-03-03 09:00'),
     pg_temp.hex('account:vera'), pg_temp.hex('global:vera'), pg_temp.hex('request:busy'))),
   'P0001 linkyo:busy', 'booking_create refuses a busy time with linkyo:busy');
 select is(public.booking_visitor_answer(array['busy']), 'busy', 'which booking_visitor_answer names busy');

@@ -277,6 +277,99 @@ export type Database = {
         };
         Relationships: [];
       };
+      booking_agreements: {
+        Row: {
+          agreed_at: string;
+          booking_id: string;
+          contract_at: string | null;
+          currency: string;
+          early_at: string | null;
+          early_text: string | null;
+          id: string;
+          locale: string;
+          minutes: number;
+          notice_version: string | null;
+          place: string;
+          price_cents: number;
+          profile_id: string | null;
+          reference: string;
+          service_description: string | null;
+          service_title: string;
+          starts_at: string;
+          terms: NonNullable<Json>;
+          trader: NonNullable<Json>;
+          username: string;
+          visitor_email: string | null;
+          visitor_name: string | null;
+          withdraw_until: string | null;
+          withdrawal: string;
+          withdrawn_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          agreed_at: string;
+          booking_id: string;
+          contract_at?: string | null;
+          currency: string;
+          early_at?: string | null;
+          early_text?: string | null;
+          id?: string;
+          locale: string;
+          minutes: number;
+          notice_version?: string | null;
+          place: string;
+          price_cents: number;
+          profile_id?: string | null;
+          reference: string;
+          service_description?: string | null;
+          service_title: string;
+          starts_at: string;
+          terms: NonNullable<Json>;
+          trader: NonNullable<Json>;
+          username: string;
+          visitor_email?: string | null;
+          visitor_name?: string | null;
+          withdraw_until?: string | null;
+          withdrawal: string;
+          withdrawn_at?: string | null;
+        };
+        Update: {
+          agreed_at?: string;
+          booking_id?: string;
+          contract_at?: string | null;
+          currency?: string;
+          early_at?: string | null;
+          early_text?: string | null;
+          id?: string;
+          locale?: string;
+          minutes?: number;
+          notice_version?: string | null;
+          place?: string;
+          price_cents?: number;
+          profile_id?: string | null;
+          reference?: string;
+          service_description?: string | null;
+          service_title?: string;
+          starts_at?: string;
+          terms?: NonNullable<Json>;
+          trader?: NonNullable<Json>;
+          username?: string;
+          visitor_email?: string | null;
+          visitor_name?: string | null;
+          withdraw_until?: string | null;
+          withdrawal?: string;
+          withdrawn_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_agreements_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       booking_busy: {
         Row: {
           all_day: boolean;
@@ -784,6 +877,7 @@ export type Database = {
           profile_id: string;
           title: string;
           updated_at: string;
+          withdrawal: string;
         };
         ComputedFields: never;
         Insert: {
@@ -801,6 +895,7 @@ export type Database = {
           profile_id: string;
           title: string;
           updated_at?: string;
+          withdrawal?: string;
         };
         Update: {
           active?: boolean;
@@ -817,6 +912,7 @@ export type Database = {
           profile_id?: string;
           title?: string;
           updated_at?: string;
+          withdrawal?: string;
         };
         Relationships: [
           {
@@ -999,6 +1095,82 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "booking_time_off_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      booking_withdrawals: {
+        Row: {
+          agreement_id: string | null;
+          booking_id: string | null;
+          contract: string | null;
+          creator: string | null;
+          done_at: string | null;
+          email: string | null;
+          id: string;
+          locale: string;
+          mailed: boolean;
+          name: string | null;
+          outcome: string;
+          profile_id: string | null;
+          received_at: string;
+          reference: string | null;
+          request_hash: string;
+          request_key: string;
+          sure: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          agreement_id?: string | null;
+          booking_id?: string | null;
+          contract?: string | null;
+          creator?: string | null;
+          done_at?: string | null;
+          email?: string | null;
+          id?: string;
+          locale: string;
+          mailed: boolean;
+          name?: string | null;
+          outcome: string;
+          profile_id?: string | null;
+          received_at: string;
+          reference?: string | null;
+          request_hash: string;
+          request_key: string;
+          sure: boolean;
+        };
+        Update: {
+          agreement_id?: string | null;
+          booking_id?: string | null;
+          contract?: string | null;
+          creator?: string | null;
+          done_at?: string | null;
+          email?: string | null;
+          id?: string;
+          locale?: string;
+          mailed?: boolean;
+          name?: string | null;
+          outcome?: string;
+          profile_id?: string | null;
+          received_at?: string;
+          reference?: string | null;
+          request_hash?: string;
+          request_key?: string;
+          sure?: boolean;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "booking_withdrawals_agreement_id_fkey";
+            columns: ["agreement_id"];
+            isOneToOne: false;
+            referencedRelation: "booking_agreements";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "booking_withdrawals_profile_id_fkey";
             columns: ["profile_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
@@ -2801,17 +2973,20 @@ export type Database = {
       };
       team_settings: {
         Row: {
+          bookings_stopped: boolean;
           id: boolean;
           mfa_required: boolean;
           updated_at: string;
         };
         ComputedFields: never;
         Insert: {
+          bookings_stopped?: boolean;
           id?: boolean;
           mfa_required?: boolean;
           updated_at?: string;
         };
         Update: {
+          bookings_stopped?: boolean;
           id?: boolean;
           mfa_required?: boolean;
           updated_at?: string;
@@ -3251,6 +3426,14 @@ export type Database = {
       booking_code_hash: { Args: { code: string; owner_id: string }; Returns: string };
       booking_code_new: { Args: Record<PropertyKey, never>; Returns: string };
       booking_create: { Args: { input: Json }; Returns: Json };
+      booking_creators_named: {
+        Args: { handle: string };
+        Returns: {
+          agreement_id: string;
+          profile_id: string;
+        }[];
+      };
+      booking_cutoff_minutes: { Args: { account: string; booking: string }; Returns: number };
       booking_day_start: { Args: { moment: string }; Returns: string };
       booking_dpa_accept: { Args: { accepted_version: string }; Returns: Json };
       booking_dpa_ok: { Args: { accepted: string; moment: string }; Returns: boolean };
@@ -3273,6 +3456,7 @@ export type Database = {
       booking_flag_outside: { Args: { account: string; moment: string }; Returns: undefined };
       booking_for_manage: { Args: { manage_id: string; manage_version: number }; Returns: Json };
       booking_forget: { Args: { actor: string; ids: string[]; moment: string }; Returns: number };
+      booking_handle_in: { Args: { words: string }; Returns: string };
       booking_health_answer: { Args: { answer: string }; Returns: Json };
       booking_heartbeat_beat: { Args: { job: string; ok: boolean }; Returns: undefined };
       booking_hidden: { Args: { account: string }; Returns: boolean };
@@ -3414,6 +3598,18 @@ export type Database = {
         Args: { account: string; email: string; global_hmac: string };
         Returns: Json;
       };
+      booking_numbered: {
+        Args: { numbers: string[] };
+        Returns: {
+          agreement_id: string;
+          booking_id: string;
+          creator: string;
+          email: string;
+          profile_id: string;
+          reference: string;
+        }[];
+      };
+      booking_numbers: { Args: { words: string }; Returns: string[] };
       booking_offer: { Args: { handle: string }; Returns: Json };
       booking_offer_for: { Args: { account: string; moment?: string; shown: Json }; Returns: Json };
       booking_opening_days: {
@@ -3566,6 +3762,24 @@ export type Database = {
         };
         Returns: Json;
       };
+      booking_withdraw: { Args: { input: Json }; Returns: Json };
+      booking_withdraw_until: { Args: { contract_at: string }; Returns: string };
+      booking_withdrawal_done: { Args: { done: boolean; withdrawal: string }; Returns: Json };
+      booking_withdrawal_mail: {
+        Args: {
+          account: string;
+          content: Json;
+          d: Omit<
+            Database["public"]["Tables"]["booking_withdrawals"]["Row"],
+            Database["public"]["Tables"]["booking_withdrawals"]["ComputedFields"]
+          >;
+          mail_claim: string;
+          mail_kind: string;
+          mail_to: string;
+          part: string;
+        };
+        Returns: Json;
+      };
       booking_zone_offset: { Args: { moment: string; zone: string }; Returns: number };
       booking_zone_offsets: {
         Args: { days: number; from_at: string; zone: string };
@@ -3698,6 +3912,7 @@ export type Database = {
       has_pro: { Args: { account: string }; Returns: boolean };
       is_active: { Args: { account: string }; Returns: boolean };
       is_ip_blocked: { Args: { address: unknown }; Returns: boolean };
+      legal_has_phone: { Args: { legal: Json }; Returns: boolean };
       legal_is_complete: { Args: { legal: Json }; Returns: boolean };
       make_owner: { Args: { owner_email: string }; Returns: undefined };
       mark_confirmation_sent: { Args: { target: string }; Returns: undefined };
@@ -3716,6 +3931,7 @@ export type Database = {
       moderation_purge: { Args: Record<PropertyKey, never>; Returns: number };
       my_ai_quota: { Args: Record<PropertyKey, never>; Returns: Json };
       my_booking: { Args: { booking: string }; Returns: Json };
+      my_booking_agreements: { Args: { booking?: string }; Returns: Json };
       my_booking_busy: {
         Args: { from_at: string; to_at: string };
         Returns: {
@@ -3742,6 +3958,7 @@ export type Database = {
       my_booking_export: { Args: Record<PropertyKey, never>; Returns: Json };
       my_booking_notifications: { Args: { booking: string }; Returns: Json };
       my_booking_stats: { Args: { from_day: string; to_day: string }; Returns: Json };
+      my_booking_withdrawals: { Args: Record<PropertyKey, never>; Returns: Json };
       my_bookings: {
         Args: {
           from_at?: string;

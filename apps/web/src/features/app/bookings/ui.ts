@@ -3,7 +3,7 @@ import { bridgeAvailable } from "@/features/app-mode/bridge";
 import { appDownload } from "@/features/app-mode/bridge-files";
 import { formatterIn, type Day } from "@/lib/time/zoned";
 
-import type { BookingDetail, BookingMail, BookingStatus, Currency, PriceMode } from "./types";
+import type { Agreement, BookingDetail, BookingMail, BookingStatus, Currency, PriceMode } from "./types";
 
 /*
  * Buchungen's small shared pieces (ADR 0110 §14): how a status and an e-mail state look (a glyph and a word, never a
@@ -17,6 +17,12 @@ export const statusWord = (status: BookingStatus) => (status === "cancelled_visi
 
 /** A booking that holds its time. */
 export const isLive = (status: BookingStatus) => status === "pending_code" || status === "requested" || status === "confirmed";
+
+/**
+ * What stays of a paid appointment once its details are deleted (booking_purge): the proof of a contract and a withdrawal
+ * 13 months, a request that came to nothing 30 days. The word of the sentence that says so, `dialogs.forget.<word>`.
+ */
+export const proofWord = ({ contractAt, withdrawnAt }: Pick<Agreement, "contractAt" | "withdrawnAt">) => (contractAt !== null ? "proof" : withdrawnAt !== null ? "proofRevoked" : "proofRequest");
 
 /** Every word an e-mail's state can take, in the order of its life: `app.bookings.mail.state.<word>`. */
 export const MAIL_WORDS = ["queued", "sent", "accepted", "delivered", "undeliverable", "failed", "expired", "superseded", "unknown"] as const;

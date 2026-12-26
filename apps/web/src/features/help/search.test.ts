@@ -161,7 +161,8 @@ describe("help articles", () => {
         if (typeof node === "string") shown.add(node.replace(/<\/?bdi>/g, ""));
         else if (typeof node === "object" && node !== null) Object.values(node).forEach(walk);
       };
-      walk([FILES[locale].app.bookings, FILES[locale].app.nav.bookings, FILES[locale].booking]);
+      // "Vertrag widerrufen" has the same words wherever a contract is withdrawn from (ADR 0143).
+      walk([FILES[locale].app.bookings, FILES[locale].app.nav.bookings, FILES[locale].booking, FILES[locale].legal.nav.withdraw]);
       // "Frei" in the calendar article is the calendar app's word, not ours.
       for (const { slug } of HELP_ARTICLES.filter((entry) => entry.group === "bookings" && entry.slug !== "kalender")) {
         const words = [...bodyOf(locale, slug).matchAll(quoted[locale])].map((match) => match[1] ?? "");
@@ -172,14 +173,15 @@ describe("help articles", () => {
   });
 
   it("names in the booking articles the numbers the code has", () => {
-    const { requestHours, purgeClosedDays, maxCalendars } = BOOKING_LIMITS;
+    const { requestHours, purgeClosedDays, purgeProofMonths, withdrawDays, maxCalendars } = BOOKING_LIMITS;
     for (const locale of ["de", "en", "ar"] as const) {
       const holds = (slug: string, ...numbers: number[]) => {
         for (const number of numbers) expect(bodyOf(locale, slug), `${locale}, ${slug}`).toMatch(new RegExp(`(^|\\D)${String(number)}(\\D|$)`));
       };
       // 5 to 480 minutes and 30, 90 or 365 days: `minutes_range` and `retention_days_known` in 20261220100000_bookings.sql.
-      holds("buchungen-einrichten", 5, 480, requestHours);
-      holds("buchungsdaten", 30, 90, 365, purgeClosedDays);
+      holds("buchungen-einrichten", 5, 480, requestHours, withdrawDays);
+      holds("buchungen-aendern", withdrawDays);
+      holds("buchungsdaten", 30, 90, 365, purgeClosedDays, purgeProofMonths);
       holds("erinnerungen", REMINDER_PRESETS[0] ?? 0, REMINDER_MAX / 1440);
     }
     // The first reminder is a day before (reminder_minutes defaults to {1440}); the select calls it that, never 24 hours.
@@ -205,6 +207,23 @@ describe("help articles", () => {
     says("buchungsdaten", { de: "schreibt allen, die zu ihrem Termin schon eine E-\u2060Mail bekommen haben. Allen anderen", en: "writes to everyone who already got an email about theirs. Please", ar: "ويكتب إلى كل من وصلته رسالة بشأن موعده. أما البقية" });
     // Datenschutz, "Wie lange Ihre Angaben bleiben": the e-mail service keeps an address, a subject and times past the period.
     says("buchungsdaten", { de: "bewahrt Adresse, Betreff und Sendezeiten der E-\u2060Mails länger auf", en: "keeps the address, subject and sending times of the emails longer", ar: "بعناوين الرسائل ومواضيعها وأوقات إرسالها مدة أطول" });
+  });
+
+  it("says of a paid appointment what the withdrawal means, found by its word (ADR 0143)", () => {
+    for (const [locale, word] of [["de", "Widerruf"], ["en", "withdrawal"], ["ar", "الانسحاب"]] as const) {
+      expect(matchArticles(articlesIn(locale), word).map((entry) => entry.slug), locale).toContain("buchungen-aendern");
+      // The two ways it can be paid for are gone with the prices that were not fixed.
+      expect(bodyOf(locale, "buchungen-einrichten"), locale).not.toMatch(/Ab-Preis|auf Anfrage|starting price|on request|عند الطلب/);
+    }
+    const says = (slug: string, words: Record<Locale, string>) => {
+      for (const locale of ["de", "en", "ar"] as const) expect(bodyOf(locale, slug), `${locale}, ${slug}`).toContain(words[locale]);
+    };
+    // my_bookings_state's reasons `phone` and `payment`.
+    says("buchungen-einrichten", { de: "im Impressum auch eine Telefonnummer, und unter Optionen › Texte steht, wie man bezahlen kann", en: "also needs a phone number, and Options › Texts says how people can pay", ar: "إلى رقم هاتف أيضًا" });
+    // § 357a BGB leaves no room for one before the appointment, and the row on Übersicht waits until it is marked.
+    says("buchungen-aendern", { de: "Eine Absagegebühr darfst du dafür nicht verlangen", en: "You may not charge a cancellation fee for it", ar: "ولا يحق لك طلب رسوم إلغاء عنه" });
+    // booking_agreements and booking_withdrawals outlive the booking, and "Angaben löschen" too.
+    says("buchungsdaten", { de: "bleiben 13 Monate", en: "stay for 13 months", ar: "13 شهرًا" });
   });
 
   it("lists the article about bookings and the own calendar only where bookings are live (ADR 0110 §13, plan B7)", () => {

@@ -21,7 +21,7 @@ import { isForeignImage } from "@/features/directions/shared/remote-images";
 import { initials } from "@/features/share/story-card";
 import { addDays, dayIn, weekStart as weekStartOf, type Day } from "@/lib/time/zoned";
 
-import { forgettable, manageState, movesLeft, periodOf, type ManageAct, type ManageAuth, type ManageCreator, type ManageMessage, type ManageNotice, type ManageScreen } from "./model";
+import { forgettable, manageState, movesLeft, periodOf, revocable, type ManageAct, type ManageAuth, type ManageCreator, type ManageMessage, type ManageNotice, type ManageScreen } from "./model";
 
 /**
  * The manage page's screens (ADR 0110 §9, plan B4 item 2), made on the server as data in the address's language: the
@@ -41,8 +41,11 @@ async function messageOf(lang: FlowLang, notice: ManageNotice | null): Promise<M
   return [{ key: notice, done: false, tone: notice === "pickTime" ? "info" : "warning", text: notice === "gone" ? flow("gone") : t(notice) }];
 }
 
-/** "Buchungsnummer und Code aus der E-Mail": for a mail gateway that lost the fragment, and without JavaScript. */
-export async function codeScreen(lang: FlowLang, { reference = "", notice = null }: { reference?: string; notice?: ManageNotice | null } = {}): Promise<ManageScreen> {
+/**
+ * "Buchungsnummer und Code aus der E-Mail": for a mail gateway that lost the fragment, and without JavaScript. `unopened`: a
+ * failure of ours kept a link shut, so it can be tried again; one that opens nothing cannot.
+ */
+export async function codeScreen(lang: FlowLang, { reference = "", notice = null, unopened = false }: { reference?: string; notice?: ManageNotice | null; unopened?: boolean } = {}): Promise<ManageScreen> {
   const t = await getTranslations({ locale: lang, namespace: "booking.manage" });
   return {
     kind: "code",
@@ -51,6 +54,7 @@ export async function codeScreen(lang: FlowLang, { reference = "", notice = null
     reference: { label: t("reference"), hint: t("referenceHint"), value: reference },
     code: { label: t("code"), hint: t("codeHint") },
     open: { op: "open", label: t("open"), variant: "primary" },
+    retry: { label: t("again"), shown: unopened },
     lost: t("lost"),
     messages: await messageOf(lang, notice),
   };
@@ -98,6 +102,25 @@ const ENDED = new Set(["cancelled_visitor", "cancelled_owner", "declined", "expi
 
 export type Done = "cancelled" | "withdrawn" | "moved";
 
+/** "Vertrag widerrufen" as a button: the law's words (§ 356a (1) BGB), in Arabic with the German ones beside them. */
+async function revokeAct(lang: FlowLang): Promise<ManageAct> {
+  const t = await getTranslations({ locale: lang, namespace: "booking.revoke" });
+  return { op: "revoke", label: t.markup("link", { bdi: isolate }), variant: "secondary" };
+}
+
+/** The last day of the time to withdraw, in the law's own calendar (`withdraw_until` is the first moment after it). */
+const lastDay = (lang: FlowLang, until: string) => formatLongDay(bookingLocale(lang), addDays(dayIn("Europe/Berlin", new Date(until)), -1));
+
+/** What each of the two buttons does, in a sentence each: ending the contract, and giving up only this appointment. */
+async function revokeLines({ lang, row, now }: BookingContext, cancellable: boolean): Promise<string[]> {
+  const t = await getTranslations({ locale: lang, namespace: "booking.manage" });
+  const name = isolate(row.account.display_name ?? row.account.username);
+  const until = row.agreement?.withdraw_until ?? null;
+  if (until === null) return [t("revokeMeansOpen")];
+  const means = t(Date.parse(row.starts_at) > now.getTime() ? "revokeMeans" : "revokeMeansLate", { date: lastDay(lang, until), name });
+  return cancellable ? [means, t("cancelMeans", { name })] : [means];
+}
+
 /** The booking: what, when, where, its state, and what may still be done with it. */
 export async function bookingScreen(ctx: BookingContext, { notice = null, done = null }: { notice?: ManageNotice | null; done?: Done | null } = {}): Promise<ManageScreen> {
   const { lang, row, auth, now } = ctx;
@@ -123,6 +146,12 @@ export async function bookingScreen(ctx: BookingContext, { notice = null, done =
     acts.push({ op: "cancel", label: row.status === "requested" ? t("withdraw") : t("cancel"), variant: "secondary" });
   }
   if (state === "past") lines.push(t("past"));
+  const withdrawn = row.agreement?.withdrawn_at;
+  if (withdrawn) lines.unshift(t("revokedAt", { time: when(lang, row, withdrawn) }));
+  if (revocable(row, now)) {
+    lines.push(...(await revokeLines(ctx, state === "changeable")));
+    acts.push(await revokeAct(lang));
+  }
   const doneWords: Record<Done, string> = { cancelled: t("cancelled"), withdrawn: t("withdrawn"), moved: t("moved") };
   return {
     kind: "booking",
@@ -146,9 +175,10 @@ export async function bookingScreen(ctx: BookingContext, { notice = null, done =
   };
 }
 
-/** "Termin absagen?" (or "Anfrage zurückziehen?") with an optional reason. */
+/** "Termin absagen?" (or "Anfrage zurückziehen?") with an optional reason, and the way to withdraw instead while there is one. */
 export async function cancelScreen(ctx: BookingContext): Promise<ManageScreen> {
-  const { lang, row, auth } = ctx;
+  const { lang, row, auth, now } = ctx;
+  const until = row.agreement?.withdraw_until ?? null;
   const t = await getTranslations({ locale: lang, namespace: "booking.manage" });
   const request = row.status === "requested";
   const name = row.account.display_name ?? row.account.username;
@@ -159,7 +189,8 @@ export async function cancelScreen(ctx: BookingContext): Promise<ManageScreen> {
     messages: [],
     title: request ? t("withdrawTitle") : t("cancelTitle"),
     when: when(lang, row, row.starts_at),
-    reason: { label: t("reason"), hint: t("reasonHint", { name: isolate(name) }) },
+    reason: { label: t("reason"), hint: t("reasonHint", { name: isolate(name) }), value: "" },
+    revoke: until !== null && revocable(row, now) ? { text: t("cancelRevoke", { date: lastDay(lang, until), name: isolate(name) }), act: await revokeAct(lang) } : null,
     key: randomUUID(),
     acts: [
       { op: "cancelYes", label: request ? t("withdrawYes") : t("cancelYes"), variant: "primary" },
@@ -179,6 +210,8 @@ export async function forgetScreen(ctx: BookingContext): Promise<ManageScreen> {
     messages: [],
     title: t("forget"),
     body: t("forgetBody"),
+    // A contract or a withdrawal is proven for 13 months; what was only asked for goes after 30 days (booking_purge).
+    proof: row.agreement ? t(row.agreement.contract_at !== null ? "forgetProof" : row.agreement.withdrawn_at !== null ? "forgetProofRevoked" : "forgetProofRequest") : null,
     acts: [
       { op: "forgetYes", label: t("forgetYes"), variant: "primary" },
       { op: "view", label: t("back"), variant: "ghost" },
@@ -264,6 +297,7 @@ export async function moveScreen(ctx: MoveContext, { day = null, notice = null, 
       };
     }),
     times: periods.length > 0 ? { legend: flow("times"), note: flow("zone", { zone: zoneLabel(locale, zone, new Date(`${selected}T12:00:00Z`)) }), periods } : null,
+    picked: "",
     empty: periods.length > 0 ? null : days?.kind !== "days" ? t("failed") : week.some((item) => slotsOf(item).length > 0) ? flow("noTimes") : t("noTimesWeek"),
     key: randomUUID(),
     day: selected,

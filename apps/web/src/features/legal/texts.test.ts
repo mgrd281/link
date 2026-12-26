@@ -4,6 +4,7 @@ import path from "node:path";
 import { feedShowSchema } from "@linkyo/blocks";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { BOOKING_LIMITS } from "@/features/bookings/limits";
 import { contractTexts } from "@/features/email/templates/order-confirmation";
 import { emailTranslator } from "@/features/email/templates/render";
 import { bookingsEnabled, manualPublishingEnabled } from "@/lib/flags";
@@ -219,7 +220,7 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     expect(textOf(datenschutz({ publishing: true }))).toContain(`Ihre Bilder und Ihre Einstellungen. ${passages[0] ?? ""} ${REVIEW.check} Die Datenbank`);
     const retention = datenschutz({ publishing: true }).find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
     const items = retention?.kind === "list" ? retention.items : [];
-    expect(items.at(-2)).toBe(passages[1]);
+    expect(items.at(-3)).toBe(passages[1]);
     // The AGB keep the sentence before it, and the new one is marked.
     expect(textOf(agb({ publishing: true }))).toContain(`erst wenn Sie ihn übernehmen, wird er Ihre Seite. ${passages[2] ?? ""} ${REVIEW.check}`);
     // Only marks and company data in brackets; the rest of each document unchanged.
@@ -286,8 +287,8 @@ describe("legal options (one type for every switch, PLAN I-12)", () => {
     // The retention line comes last before "Alles Übrige", after manual publishing's.
     const list = full.find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Alles Übrige")));
     const items = list?.kind === "list" ? list.items : [];
-    expect(items.at(-2)).toBe(retention);
-    expect(items.at(-3)).toMatch(/^Die veröffentlichte Fassung/);
+    expect(items.at(-3)).toBe(retention);
+    expect(items.at(-4)).toMatch(/^Die veröffentlichte Fassung/);
     expect(textOf(datenschutz())).not.toContain(retention);
     // Its only brackets are the marks: where it comes from, and the transfer.
     for (const bracket of textOf(full).match(/\[[^\]]*\]/g) ?? []) expect(ALLOWED_PLACEHOLDERS, bracket).toContain(bracket);
@@ -371,7 +372,7 @@ describe("the texts on bookings (ADR 0142)", () => {
     for (const id of ["creator-pages", "statistik", "ticketmaster"]) expect(doc.findIndex((block) => "id" in block && block.id === id), id).toBeLessThan(at);
   });
 
-  it("name every period in the list of retention periods, whose last item is what an account keeps", () => {
+  it("name every period in the list of retention periods, which ends with what an account keeps and what outlives it", () => {
     for (const options of [{}, { ...FULL, bookings: true }]) {
       const list = datenschutz(options).find((block) => block.kind === "list" && block.items.some((item) => item.startsWith("Anmeldeprotokolle: ")));
       const items = list?.kind === "list" ? list.items : [];
@@ -382,9 +383,36 @@ describe("the texts on bookings (ADR 0142)", () => {
         "Protokoll darüber, was unser Team".slice(0, 24),
         "Gesperrte IP-Adressen: 6 Monate".slice(0, 24),
       ]);
-      expect(items.at(-1)).toBe("Alles Übrige aus Ihrem Konto, auch alle Bilder: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.");
+      expect(items.at(-1)).toMatch(/^Nehmen Sie bezahlte Termine an: Ihre Angaben aus dem Impressum im Nachweis über eine bezahlte Buchung, /);
+      expect(items.at(-2)).toBe("Alles Übrige aus Ihrem Konto, auch alle Bilder: bis Sie Ihr Konto löschen. Beim Löschen entfernen wir Ihre Bilder aus dem Dateispeicher.");
       expect(items.filter((item) => item.startsWith("Alles Übrige"))).toHaveLength(1);
     }
+  });
+
+  it("say how long the proofs of paid bookings and withdrawals stay, as the purge keeps them", () => {
+    const months = `${String(BOOKING_LIMITS.purgeProofMonths)} Monate nach`;
+    const days = `${String(BOOKING_LIMITS.purgeClosedDays)} Tage`;
+    expect(textOf(bookingPrivacy(true))).toContain(`${months} Vertragsschluss, bei einer Anfrage ohne Zusage ${days}. Widerruf: ${months} Eingang.`);
+    expect(textOf(avv(AVV_NEWEST))).toContain(`Nachweise über bezahlte Buchungen: ${months} Vertragsschluss; Widerrufe: ${months} Eingang.`);
+    expect(textOf(datenschutz())).toContain(`im Nachweis über eine bezahlte Buchung, ${months} Vertragsschluss, auch wenn Sie Ihr Konto vorher löschen.`);
+    // The page's own list says the same, and calls three years only what was declared towards Linkyo.
+    expect(textOf(datenschutz())).toContain(`Nachweise über kostenpflichtige Buchungen ${months} Vertragsschluss und Widerrufe solcher Buchungen ${months} Eingang;`);
+    expect(textOf(datenschutz())).toContain("Widerrufs- und Kündigungserklärungen zu Verträgen mit Linkyo: 3 Jahre");
+  });
+
+  it("tell a visitor of a paid appointment what is kept, that withdrawing needs no link, and what stays after \"Meine Angaben löschen\"", () => {
+    const text = textOf(bookingPrivacy(true));
+    for (const words of [
+      "Ihre Erklärung zum Beginn vor Ablauf der Widerrufsfrist mit Zeitpunkt",
+      "die Eingangsbestätigung eines Widerrufs",
+      "Widerrufen können Sie auch danach und ohne Link, über „Vertrag widerrufen“ auf der Buchungsseite.",
+      "Nachweise über kostenpflichtige Buchungen und Widerrufe bleiben bis zu ihrer Frist (Art. 17 Abs. 3 lit. e DSGVO).",
+      "vom Nachweis bleibt bis zu seiner Frist nur der Teil ohne Ihren Namen und Ihre E-Mail-Adresse",
+      // What Linkyo answers for itself, and so where to object to it.
+      "Nachweise über kostenpflichtige Buchungen und Widerrufe, nachdem der Creator sein Konto gelöscht hat, und Widerrufe, die wir keinem Creator zuordnen können;",
+      "als Nachweis nach dem Löschen eines Creator-Kontos oder aus einem Widerruf verarbeiten, den wir keinem Creator zuordnen können.",
+    ])
+      expect(text, words).toContain(words);
   });
 
   it("promise no more than the code does, and name the database's provider as it is", () => {

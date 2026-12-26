@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import { previewHours, previewOffer } from "./preview-merge";
 import { defaultSettings } from "./read";
-import type { BookingsState, CalendarData, GateReason, Offer } from "./types";
+import type { BookingsState, CalendarData, GateReason, Offer, PaidReason, PriceMode } from "./types";
 
-const state = (over: { enabled?: boolean; reasons?: GateReason[]; pageAction?: boolean } = {}): BookingsState => ({
+const state = (over: { enabled?: boolean; reasons?: GateReason[]; pageAction?: boolean; paid?: PaidReason } = {}): BookingsState => ({
   settings: { ...defaultSettings(), enabled: over.enabled ?? true, pageAction: over.pageAction ?? true, timeZone: "Europe/Berlin" },
   open: (over.reasons ?? []).length === 0,
   reasons: over.reasons ?? [],
+  paid: { open: over.paid === undefined, reason: over.paid ?? null },
   dpa: { accepted: "2026-12", newest: "2026-12", ok: true, graceUntil: null },
   notifyEmail: { address: null, verified: false, codePending: false },
   counts: { requested: 0, upcoming: 0, flagged: 0, holds: 0 },
@@ -25,6 +26,7 @@ const service = (id: string, active: boolean, options: number): Offer["services"
   maxDaysAhead: null,
   approval: null,
   active,
+  withdrawal: "standard",
   options: Array.from({ length: options }, (_, index) => ({ id: `${id}-${String(index)}`, minutes: 30, placeId: "p1", priceMode: "fixed" as const, priceCents: 5000 })),
 });
 
@@ -48,11 +50,27 @@ describe("the previews' offer (plan B6 item 6): what booking_offer_for() would h
   });
 
   it("has none while visitors could not book for any other reason, switched off or without services", () => {
-    for (const reason of ["disabled", "paused", "hidden", "legal", "dpa", "health", "services"] as const) expect(previewOffer({ state: state({ reasons: [reason] }), offer }), reason).toBeNull();
+    for (const reason of ["disabled", "paused", "hidden", "stopped", "legal", "dpa", "health", "services", "phone", "payment"] as const) expect(previewOffer({ state: state({ reasons: [reason] }), offer }), reason).toBeNull();
     expect(previewOffer({ state: state({ enabled: false }), offer })).toBeNull();
     expect(previewOffer({ state: state(), offer: { ...offer, services: [service("b", false, 1)] } })).toBeNull();
     expect(previewOffer({ state: null, offer })).toBeNull();
     expect(previewOffer({ state: state(), offer: null })).toBeNull();
+  });
+});
+
+describe("the previews' paid services (ADR 0143)", () => {
+  const priced = (...modes: PriceMode[]): Offer => ({ ...offer, services: [{ ...service("a", true, 0), options: modes.map((priceMode, index) => ({ id: `a-${String(index)}`, minutes: 30, placeId: "p1", priceMode, priceCents: priceMode === "free" ? null : 5000 })) }] });
+  const drawn = (paid: PaidReason | undefined, ...modes: PriceMode[]) => previewOffer({ state: state(paid ? { paid } : {}), offer: priced(...modes) })?.services[0]?.options.map((option) => option.priceMode);
+
+  it("wait for the phone number and the words on how to pay, while the free ones stay", () => {
+    expect(drawn(undefined, "free", "fixed")).toEqual(["free", "fixed"]);
+    expect(drawn("phone", "free", "fixed")).toEqual(["free"]);
+    expect(drawn("payment", "fixed")).toBeUndefined();
+  });
+
+  it("never have a price that is not fixed", () => {
+    expect(drawn(undefined, "from", "fixed", "on_request")).toEqual(["fixed"]);
+    expect(drawn(undefined, "from")).toBeUndefined();
   });
 });
 

@@ -67,6 +67,7 @@ describe("the bookings", () => {
     expect(record("LY-5D1JK4")).toMatchObject({ source: "owner", visitorHears: false, mails: [] });
     expect(record("LY-5D1JK4").visitor?.email).toBeNull();
     expect(record("LY-2V9HC7").events.filter((event) => event.action === "moved")).toHaveLength(1);
+    expect(record("LY-7G0SB3").events.map((event) => event.action)).toEqual(["created", "code_confirmed", "cancelled", "withdrawn"]);
     expect(record("LY-2V9HC7").mails.some((mail) => mail.kind === "reminder" && mail.state === "queued")).toBe(true);
   });
 
@@ -155,11 +156,12 @@ describe("the figures", () => {
     expect(calendars).toEqual({ connected: states.length, stale: states.filter((state) => state === "stale").length, broken: 0, brokenLately: 0 });
   });
 
-  it("list e-mails with problems that open a booking", () => {
+  it("list e-mails with problems that open a booking, and one of a withdrawal that belongs to none", () => {
     const { problems, mails } = demo.summary();
     expect(problems.map((problem) => problem.reference)).toContain("LY-4K7QX2");
     expect(problems).toHaveLength(mails.failed + mails.undeliverable + mails.unknown);
-    for (const problem of problems) expect(record(problem.reference).mails.some((mail) => mail.kind === problem.kind && mail.state === problem.state)).toBe(true);
+    expect(problems.filter((problem) => problem.reference === null).map((problem) => problem.kind)).toEqual(["withdrawal"]);
+    for (const { reference, kind, state } of problems) if (reference !== null) expect(record(reference).mails.some((mail) => mail.kind === kind && mail.state === state)).toBe(true);
   });
 });
 

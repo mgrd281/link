@@ -88,7 +88,8 @@ export function ownerLimitWait(reason: string, now: Date = new Date()): number {
 /**
  * A database refusal of an owner action, as the route answers it (ADR 0110 §5's map from the owner's side): a time
  * that is taken (overlap and buffers, the only hard rules) is 409 `taken`; a request moved too close to its own
- * deadline is 409 `notice`; a state that changed meanwhile 409 `state`; an e-mail past its expiry 409 `too_late`.
+ * deadline is 409 `notice`; a state that changed meanwhile 409 `state`; an e-mail past its expiry 409 `too_late`; a
+ * move that would change what was agreed for a paid booking 409 `agreed` (ADR 0143).
  */
 export function ownerRefusal(error: DatabaseError, now: Date = new Date()): OwnerOutcome {
   if (error.code === "55P03" || error.code === "40P01") return refused(503, "busy_retry", {}, { "Retry-After": String(BUSY_RETRY_SECONDS) });
@@ -106,6 +107,7 @@ export function ownerRefusal(error: DatabaseError, now: Date = new Date()): Owne
     case "state":
     case "too_late":
     case "conflict":
+    case "agreed":
       return refused(409, code);
     case "service":
     case "option":

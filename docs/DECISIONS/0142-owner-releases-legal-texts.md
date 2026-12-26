@@ -25,7 +25,8 @@ processing must be able to read later exactly what was accepted.
 4. **The contract has versions**, named after the day they are published: `AVV_VERSIONS` and `AVV_NEWEST`
    (`features/legal/avv-versions.ts`), one row each in `booking_dpa_versions`. One version covers two texts, the contract
    and the AGB part "Terminbuchung", and one acceptance agrees to both. `/avv` shows the newest, `/avv/<version>` each of
-   them; `/agb#terminbuchung` shows the newest. A text that was on the site is never changed, and the contract stays
+   them; `/agb#terminbuchung` shows the newest, and since [0143](0143-withdrawal-for-appointments.md)
+   `/agb/terminbuchung/<version>` each of them. A text that was on the site is never changed, and the contract stays
    readable at its address; a test holds the hash of both texts (`avv.test.ts`).
 5. **Nobody accepts what they cannot read.** The dashboard offers a version only when this build has its text
    (`features/app/bookings/dpa-terms.tsx`): the contract in short in the dashboard's language, the way to both whole
@@ -38,9 +39,9 @@ processing must be able to read later exactly what was accepted.
 ## A new version of the contract
 
 1. The new text beside the old one: a builder for the version in `avv.ts` and `booking-terms.ts`, the entry at the end of
-   `AVV_VERSIONS`, `AVV_NEWEST`, and the text's hash in `avv.test.ts`. The old version's text stays as it is. In the same
-   change the AGB part gets an address per version, as the contract has one, and the dashboard links the one of the version
-   it shows (`dpa-terms.tsx`); a test asks for it.
+   `AVV_VERSIONS`, `AVV_NEWEST`, and the text's hash in `avv.test.ts`. The old version's text stays as it is and keeps both
+   its addresses, `/avv/<version>` and `/agb/terminbuchung/<version>`; the dashboard links those of the version it shows
+   (`dpa-terms.tsx`).
 2. A migration with the version's row in `booking_dpa_versions`. It runs once the text is on the live site.
 3. An e-mail to every account that uses bookings, 30 days before another company gets data.
 4. The earlier version counts for 30 more days from the day its successor was published (`booking_dpa_until`). The

@@ -5,6 +5,8 @@ import {
   GATE_REASONS,
   PLACE_KINDS,
   PRICE_MODES,
+  RIGHTS,
+  type Agreement,
   type BookingDayStats,
   type BookingDetail,
   type BookingEvent,
@@ -24,7 +26,9 @@ import {
   type NextBooking,
   type OwnerLocale,
   type PlaceKind,
+  type PaidReason,
   type PriceMode,
+  type Withdrawal,
 } from "./types";
 
 /*
@@ -121,6 +125,8 @@ export function readSettings(value: unknown): BookingSettings {
   };
 }
 
+const PAID_REASONS: readonly PaidReason[] = ["phone", "payment"];
+
 export function readState(value: unknown): BookingsState | null {
   if (!isRecord(value)) return null;
   const dpa = isRecord(value.dpa) ? value.dpa : {};
@@ -131,6 +137,7 @@ export function readState(value: unknown): BookingsState | null {
     settings: readSettings(value.settings),
     open: bool(value.open),
     reasons,
+    paid: { open: isRecord(value.paid) && bool(value.paid.open), reason: isRecord(value.paid) && PAID_REASONS.includes(value.paid.reason as PaidReason) ? (value.paid.reason as PaidReason) : null },
     dpa: { accepted: text(dpa.accepted), newest: text(dpa.newest), ok: bool(dpa.ok), graceUntil: instant(dpa.graceUntil) },
     notifyEmail: { address: text(notify.address), verified: bool(notify.verified), codePending: bool(notify.codePending) },
     counts: { requested: num(counts.requested), upcoming: num(counts.upcoming), flagged: num(counts.flagged), holds: num(counts.holds) },
@@ -195,7 +202,7 @@ function readEvent(value: unknown): BookingEvent | null {
   return { at, actor: oneOf(ACTORS, value.actor, "system"), action: text(value.action) ?? "", oldStartsAt: instant(value.old_starts_at), newStartsAt: instant(value.new_starts_at) };
 }
 
-export function readDetail(value: unknown): Omit<BookingDetail, "mails"> & { mails: BookingMail[] } | null {
+export function readDetail(value: unknown): BookingDetail | null {
   const row = readRow(value);
   if (!row || !isRecord(value)) return null;
   return {
@@ -214,6 +221,7 @@ export function readDetail(value: unknown): Omit<BookingDetail, "mails"> & { mai
     mailed: bool(value.mailed),
     events: Array.isArray(value.events) ? value.events.map(readEvent).filter((event) => event !== null) : [],
     mails: [],
+    agreement: null,
   };
 }
 
@@ -317,4 +325,68 @@ export function readDayStats(value: unknown): BookingDayStats | null {
   const day = readDay(value.day);
   if (!day) return null;
   return { day, booked: num(value.booked), confirmed: num(value.confirmed), cancelled: num(value.cancelled), declined: num(value.declined) };
+}
+
+/** One of `my_booking_agreements`' rows. */
+export function readAgreement(value: unknown): Agreement | null {
+  if (!isRecord(value)) return null;
+  const id = text(value.id);
+  const startsAt = instant(value.startsAt);
+  const agreedAt = instant(value.agreedAt);
+  if (!id || !startsAt || !agreedAt) return null;
+  const trader = isRecord(value.trader) ? value.trader : {};
+  const terms = isRecord(value.terms) ? value.terms : {};
+  return {
+    id,
+    bookingId: text(value.bookingId),
+    reference: text(value.reference) ?? "",
+    username: text(value.username) ?? "",
+    serviceTitle: text(value.serviceTitle) ?? "",
+    serviceDescription: text(value.serviceDescription),
+    place: text(value.place) ?? "",
+    minutes: num(value.minutes),
+    priceCents: num(value.priceCents),
+    currency: oneOf(CURRENCIES, value.currency, "EUR"),
+    startsAt,
+    withdrawal: oneOf(RIGHTS, value.withdrawal, "standard"),
+    trader: { name: text(trader.name) ?? "", address: text(trader.address) ?? "", phone: text(trader.phone) ?? "", email: text(trader.email) ?? "" },
+    terms: { policy: text(terms.policy) ?? "", paymentNote: text(terms.paymentNote) ?? "", cancelUntilMinutes: num(terms.cancelUntilMinutes) },
+    noticeVersion: text(value.noticeVersion) ?? "",
+    earlyText: text(value.earlyText),
+    earlyAt: instant(value.earlyAt),
+    locale: text(value.locale) ?? "de",
+    visitorName: text(value.visitorName) ?? "",
+    visitorEmail: text(value.visitorEmail) ?? "",
+    agreedAt,
+    contractAt: instant(value.contractAt),
+    withdrawUntil: instant(value.withdrawUntil),
+    withdrawnAt: instant(value.withdrawnAt),
+  };
+}
+
+const OUTCOMES: readonly Withdrawal["outcome"][] = ["cancelled", "already", "recorded", "unmatched"];
+
+/** One of `my_booking_withdrawals`' rows. */
+export function readWithdrawal(value: unknown): Withdrawal | null {
+  if (!isRecord(value)) return null;
+  const id = text(value.id);
+  const receivedAt = instant(value.receivedAt);
+  const refundBy = readDay(value.refundBy);
+  if (!id || !receivedAt || !refundBy) return null;
+  return {
+    id,
+    receivedAt,
+    name: text(value.name) ?? "",
+    contract: text(value.contract) ?? "",
+    email: text(value.email) ?? "",
+    reference: text(value.reference),
+    bookingId: text(value.bookingId),
+    serviceTitle: text(value.serviceTitle),
+    startsAt: instant(value.startsAt),
+    sure: bool(value.sure),
+    outcome: oneOf(OUTCOMES, value.outcome, "unmatched"),
+    right: RIGHTS.includes(value.right as Withdrawal["right"] & string) ? (value.right as Withdrawal["right"]) : null,
+    refundBy,
+    doneAt: instant(value.doneAt),
+  };
 }

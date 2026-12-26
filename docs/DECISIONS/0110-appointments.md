@@ -23,7 +23,8 @@ ends), [0081](0081-cookie-free-analytics.md) (counting), [0088](0088-app-sync.md
 [0095](0095-media-kit.md) (reserved words, sub-routes, pseudo-targets), [0098](0098-manual-publishing.md) (live data
 versus content) and [0104](0104-event-feeds.md) (feeds as data, read through `public_page()`, scheduler OD-8); and on
 ADR 0124 (page languages, the `~lang` key) and ADR 0125 (custom domains), which are on the branch
-`claude/ecstatic-bohr-7ontfa` and not yet on this one.
+`claude/ecstatic-bohr-7ontfa` and not yet on this one. Amended by [0143](0143-withdrawal-for-appointments.md) (2026-12-25): paid
+appointments, the right to withdraw from them and the form "Vertrag widerrufen"; the notes of that day below name it.
 
 **Context.**
 
@@ -317,6 +318,7 @@ Four migrations, each sorting after the newest one at its merge (this branch end
 | `min_notice_minutes`, `max_days_ahead` | int null (null = the settings') |
 | `approval` | text null (null = the settings'); the place's own `approval` wins over it |
 | `active` | boolean default true; `position` int; `created_at`, `updated_at` |
+| `withdrawal` | text `standard` \| `leisure` \| `urgent`, default `standard` (since 2026-12-25, [0143](0143-withdrawal-for-appointments.md)): the visitor's right to withdraw from a paid booking |
 
 **`booking_service_options`** (1–8 per service)
 
@@ -326,7 +328,7 @@ Four migrations, each sorting after the newest one at its merge (this branch end
 | `service_id` | uuid references `booking_services` on delete cascade; `profile_id` uuid |
 | `minutes` | int 5–480 |
 | `place_id` | uuid references `booking_places` on delete cascade |
-| `price_mode` | text `fixed` \| `from` \| `free` \| `on_request` |
+| `price_mode` | text `fixed` \| `from` \| `free` \| `on_request`; since 2026-12-25 only `fixed` and `free` are saved and offered ([0143](0143-withdrawal-for-appointments.md)) |
 | `price_cents` | int null 0–1,000,000; required for `fixed` and `from`, null otherwise (check) |
 | `position` | int; `unique (service_id, minutes, place_id)` |
 
@@ -443,6 +445,10 @@ with the save that completes the notice, on any screen (the trigger `booking_dpa
 acceptance of the same version. The first time and every word that stands are kept. The owner (RLS) and the server read it;
 the rows go with the account (§17).
 
+**`booking_agreements`** and **`booking_withdrawals`** (since 2026-12-25, `20270103100000_booking_withdrawal.sql`, [0143](0143-withdrawal-for-appointments.md)):
+what a paid booking agreed, and every declaration of withdrawal. Both outlive the booking and go after 13 months. Only the
+server reads the tables; the creator reads the own rows through `my_booking_agreements()` and `my_booking_withdrawals()`.
+
 **Service-only tables** (RLS on, no policy): `booking_limits` (`key` text, `profile_id` uuid null, `scope`, `at`; purged
 daily) and `booking_heartbeat` (`job` text pk, `last_run_at`, `last_ok_at`).
 
@@ -483,6 +489,13 @@ milliseconds). The team reads through `admin_*` functions only (§15). Anonymous
 | cron | `bookings_tick()`, `booking_purge()`, `worker_call(job)` | §12, §17. `worker_call` is executable by its owner only. |
 | service | `booking_cancel_all_future(profile_id, reason)` | Team decisions (§15) and the deletion trigger (§17); rows unclaimed, sent by the job. |
 | team | `admin_bookings_summary(days)`, `admin_booking(ref)`, `admin_booking_contact(ref, reason)`, `admin_booking_resend(ref, notification_id)`, `admin_booking_cancel(ref, reason)`, `admin_booking_find(email)` | §15; contact, cancel and find need a fresh second factor. Resend and cancel are called through `POST /api/admin/bookings` with the user's JWT (so aal2 stays checked in SQL) and are sent like the owner's. `admin_booking_find` compares `visitor_email = lower(trim($1))` (citext; the address is stored in clear, and `email_hmac`'s per-account subkey exists only in Vercel, so no cross-account HMAC search is possible) and returns references with masked data, audited. |
+
+*Since 2026-12-25* ([0143](0143-withdrawal-for-appointments.md)): `booking_withdraw(input)` for the server takes a declaration of withdrawal;
+`my_booking_withdrawals()`, `my_booking_agreements(booking)` and `booking_withdrawal_done(withdrawal, done)` are the
+creator's. `booking_create` takes `agreed` and `early_text` with a paid booking and answers `linkyo:changed` (409) when what
+the page showed is not what is offered now. `public_page_extras` answers a word more, `withdraw`. The offer is null while
+`team_settings.bookings_stopped` is on, and holds a paid option only with a telephone number in the legal notice and words on
+how to pay.
 
 **Locks never queue for long.** Every function that locks `booking_settings` declares `set lock_timeout = '3s'`. A
 burst on one popular account then fails fast with 55P03 instead of holding PostgREST and pooler connections until
@@ -748,7 +761,8 @@ Arabic. When step 1 is skipped (one service, or `?service=`), step 1 shows as do
      from links (`?place=`, `?minutes=`, the current one with `aria-current="true"` and a check glyph), so they work
      without JavaScript and keep the first times high on a phone. A visit shows its area and "Anfahrt wird eingeplant",
      and, under manual approval, "<Name> bestätigt Hausbesuche nach deiner Anfrage". Changing either keeps the day.
-     Acceptance: with Chili's fixture (Wo plus Dauer) the first time is visible at 360×640 without scrolling.
+     Acceptance: with Chili's fixture (Wo plus Dauer) the first time is visible at 360×640 without scrolling. With a
+     price the line on how to pay stands above it (§ 312j (1) BGB, [0143](0143-withdrawal-for-appointments.md)); without that line the same holds.
    - **One date control per width.** Below 360 px: a row with the week arrows and the month label, then five day
      columns. From 360 px: the same row above seven columns with 0–2 px gaps (at 360 the 328 px between 16 px gutters
      hold seven 45 px columns with 2 px gaps), each at least 44 px tall. Weekdays use `weekday: "short"` in de and en
@@ -802,6 +816,10 @@ Arabic. When step 1 is skipped (one service, or `?service=`), step 1 shows as do
      `checkout.submit` ("Order with obligation to pay"), and "طلب" alone is the product's order (`app.orders.number`
      "الطلب {number}"), so an Arabic visitor would read a binding order. "Payment due" is not used either: it is
      `app.settings.plan.status.pastDue`. A messages test proves no booking string equals a checkout string.
+   - *Since 2026-12-25* ([0143](0143-withdrawal-for-appointments.md)): prices are fixed or free. With a price the step also shows the right to
+     withdraw with the law's notice and form, how the contract comes about, an unticked box for the early start, and the order
+     with its total directly above the button. The offer the visitor read comes back with the form; if it changed meanwhile,
+     nothing is booked and the step is drawn again with everything typed. Enter orders nothing that has a price.
    - Field errors sit beside their field (`aria-describedby`); on submit an error summary takes focus.
    - **A stale `?start=`** (Back, a reload, a shared address) is re-checked on render with `booking_slot_allowed`
      (read-only); a time no longer free sends the visitor to step 2 with "Diese Zeit ist nicht mehr frei".
@@ -902,6 +920,9 @@ form with one e-mail field (§9).
   - **Absagen** with an optional reason; afterwards "Abgesagt" and "Neuen Termin buchen" (`/<username>/termin`, same
     language).
   - A request can be withdrawn ("Anfrage zurückziehen").
+  - *Since 2026-12-25* ([0143](0143-withdrawal-for-appointments.md)): a paid appointment can also be withdrawn from ("Vertrag widerrufen") while the
+    time for it runs, after the cut-off too. The form is on this page, `/<lang>/termin?widerruf=<username>`, and needs neither
+    link nor code; from here it comes filled in.
 - **After the cut-off:** the creator's contact from their legal notice, no buttons. **After the end:** read-only, valid
   until 30 days after the end.
 - **"Meine Angaben löschen"** (`booking_visitor_forget`) for a cancelled or past booking: name, e-mail, phone, address,
@@ -1029,6 +1050,9 @@ form with one e-mail field (§9).
   link with the reference and the manage code, and §17's short notice.
 - **Creator body:** the same with the visitor's name, e-mail, phone, address and note, and the dashboard link; never
   the manage link.
+- *Since 2026-12-25* ([0143](0143-withdrawal-for-appointments.md)): the confirmation of a paid appointment is the contract in full (price, trader,
+  terms, the visitor's statement on the early start, the notice and the form); two kinds more, `withdrawal` (the receipt)
+  and `owner_withdrawal`, belong to no booking. Tags `booking-withdrawal` and `booking-owner-withdrawal`.
 - Logs carry no address, token, code or name (`deliver()` already logs without the address).
 
 ### 12. Outbox, reminders and the scheduler
@@ -1452,6 +1476,10 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   `{ ok: true, skipped: "migration" }` (`missingInDatabase()`, `lib/supabase/missing.ts:10`), and the block is not
   drawn.
 - **Missing scheduler** (a stale heartbeat): reminders are not offered (§12).
+- **Stopped** (since 2026-12-25, [0143](0143-withdrawal-for-appointments.md)): `team_settings.bookings_stopped`, set in the SQL
+  editor, closes every offer; "Dein Termin", cancellations, withdrawals and the e-mails go on. Once a paid appointment has
+  been booked this is the way to stop new bookings, not the flag. `siteState().bookings` also asks for the word `withdraw`
+  in the answer of `public_page_extras()`.
 - **Flag off, real accounts** (note of 2026-12-22): the two job routes are a 404 to everybody but pg_cron. A caller with
   `BOOKING_WORKER_SECRET` gets 202 and one rehearsed heartbeat (§12), so the owner's System card can show it green
   before the flag goes on. The demo answers 404 always.
@@ -1559,6 +1587,10 @@ Wave 1 already covers the owner's Google, Outlook and Apple requirement; a butto
   flag is off, one sentence at their head says that bookings are not open yet (the option `bookings`). `calendarSync`
   would add "Kalenderverbindungen" only while a provider is configured. The owner released these texts, the AVV and the
   notice of this section on 2026-12-25 ([0142](0142-owner-releases-legal-texts.md)).
+- **Paid appointments and the right to withdraw** (since 2026-12-25, [0143](0143-withdrawal-for-appointments.md)): what the
+  visitor reads and ticks before the order, the confirmation as the contract, the form "Vertrag widerrufen", what is kept
+  as proof for 13 months, and the version `2027-01-15` of the contract and the AGB part. "Meine Angaben löschen", the
+  creator's "Angaben löschen", the purge and an account's deletion leave the proof as that record says.
 - **Paid bookings are out of scope.** Visitors pay the creator directly ("Bezahlt wird direkt bei <Name>, nicht über
   Linkyo"). Deposits would need Stripe Connect (Linkyo must never hold creators' money), their own legal review and their
   own ADR; Stripe.js stays on `/checkout/*` only.
@@ -1698,6 +1730,9 @@ page (`/u/[username]`) is held to 22,900 B (22,747 B measured and 100 B, rounded
 (`/[locale]/p/[slug]`) has no page-code ratchet any more. Its code grows with the pages the team prepares there, Chili
 Massage's among them, so it stood over its 33,900 B through several releases for work that was wanted, and a check that
 is always red checks nothing. The 35 KB of every creator page are its limit (25,625 B now).
+
+Paid appointments and the withdrawal ([0143](0143-withdrawal-for-appointments.md), 2026-12-25) moved no limit; that record has the
+figures.
 
 ### 25. Tests
 
@@ -1895,7 +1930,7 @@ is always red checks nothing. The 35 KB of every creator page are its limit (25,
 - Two RPCs per creator-page render, as today: `public_page()` and, with the flag on, `public_page_extras()` (feeds,
   offer and hours) instead of `public_event_feeds()`, falling back to it on a database without the bookings migration.
 - Two new extensions (`btree_gist`, `pg_net`), Vault in use, four migrations, sixteen tables (fourteen in slice 1, two
-  in slice 7), four pg_cron jobs, two maintenance routes, two owner and team mail routes (`/api/bookings/owner`,
+  in slice 7; two more with [0143](0143-withdrawal-for-appointments.md)), four pg_cron jobs, two maintenance routes, two owner and team mail routes (`/api/bookings/owner`,
   `/api/admin/bookings`), one new secret (`BOOKING_TOKEN_SECRET`, with a 30-day previous-secret window on rotation that
   works because tokens are verified, not looked up by hash), a new internal root (`app/b`).
 - Production must run real accounts before bookings can go live (§26 step 5): a change of the whole site, not only of
@@ -4141,3 +4176,24 @@ launch check.
   bookings, the mail and the website's lines 42 on desktop; on a phone 55; the launch check and the second step 7; the
   reminders switched on 1.
 - **Production shape:** 115 of 115.
+
+**Paid appointments and the withdrawal ([0143](0143-withdrawal-for-appointments.md)), 2026-12-25:**
+
+- **Database:** `db:reset`, `db:test` 30 files and 4,127 tests, PASS; `db:lint` clean; `db:types` without a difference.
+- **Code:** lint, the token guard and types clean; `pnpm test`: web 8,731 passed and 7 skipped, blocks 643, config 166, ui
+  145, tokens 107.
+- **Budgets** hold in every build: demo with bookings off and on, the stand-in, real accounts with bookings off and on, the
+  production shape.
+- **Real accounts, bookings on:** CI's booking list on desktop and a phone, `booking-withdraw-app` 17 on each, the launch
+  check, the second step and the System card 14, the examples 157. Three things took a second run: the keyboard walk, which
+  in a day's last hour found one time left and now chooses it with Space; the paused page, which the test had visited
+  before; and the gallery's colours, measured while they were still fading.
+- **Real accounts, bookings off:** CI's whole list on desktop and a phone 372, those that change global state 22. **On a
+  database without the two migrations of 0143:** the creator's page, its pictures, the settings, publishing, the export, the
+  legal pages and the team's lists 122; every address of bookings answers 404.
+- **The stand-in** 622 passed; **the production shape** 115 of 115.
+- **Demo, bookings off:** the legal pages, the creator's pages, the policy and the headers 525 passed; **bookings on:** the
+  setup, the dashboard, the calendars, the team's bookings, the console's theme, the legal pages 706.
+- **By hand,** on a phone and on desktop, in de, en and ar: a paid booking, its confirmation as HTML and as text, the
+  withdrawal by the link, by booking number and address, and in words alone, both e-mails, the card "Widerrufe" and "Dein
+  Termin" afterwards.

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { EMAIL } from "@/features/bookings/email-rule";
 import type { Db } from "@/lib/supabase/server";
 
 import { visitorBooking, type VisitorBooking } from "./create";
@@ -68,7 +69,7 @@ export async function correctEmail(call: VisitorCall, token: string, address: st
   if (lookup) return databaseRefusal(lookup, call.now);
   if (owner === null) return refusal(404, "notFound");
   const email = address.trim().toLowerCase();
-  const keys = emailKeys(call.secrets, owner.profile_id, email);
+  const keys = EMAIL.test(email) ? emailKeys(call.secrets, owner.profile_id, email) : null;
   if (keys === null) return refusal(400, "invalid", { field: "email" });
   const { data, error } = await call.client.rpc("booking_email_correct", {
     manage_id: booking.id,

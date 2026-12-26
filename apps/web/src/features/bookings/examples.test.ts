@@ -33,6 +33,12 @@ describe("example flows (ADR 0110 §16)", () => {
         }
       });
 
+      it("names every price in full or none, as a creator's offer does, and none is left out for it", () => {
+        const options = (flow.offer as { services: { options: { priceMode: string; priceCents: number | null }[] }[] }).services.flatMap((service) => service.options);
+        for (const option of options) expect(option.priceMode === "free" ? option.priceCents === null : option.priceMode === "fixed" && (option.priceCents ?? 0) > 0).toBe(true);
+        expect(offer?.services.flatMap((service) => service.options)).toHaveLength(options.length);
+      });
+
       it("has free times every week, the same ones on every read, and none over Christmas", () => {
         if (!offer) return;
         const option = offer.services[0]?.options[0];

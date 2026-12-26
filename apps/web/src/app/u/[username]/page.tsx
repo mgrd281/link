@@ -8,6 +8,7 @@ import { setRequestLocale } from "next-intl/server";
 
 import { preloadArabicFace, preloadLinkyoFace } from "@/arabic-font-preload";
 import { preloadCreatorFaces } from "@/creator-font-preload";
+import { revokeLink } from "@/features/bookings/manage/revoke-link";
 import { openingScript } from "@/features/bookings/opening";
 import { autoDark, schemeOf } from "@/features/creator/auto-mode";
 import { CreatorLegal, hasCreatorLegal } from "@/features/creator/creator-legal";
@@ -105,12 +106,13 @@ export default async function CreatorRoute({ params }: Props) {
   // Its dark twin, when the owner switched "dark in dark mode" on: one CSS rule beside the light page (auto-mode.ts).
   const dark = autoDark(found.theme, { rtlScript: locale === "ar" });
   const site = siteUrl().origin;
+  const revoke = found.booking?.withdraw ? await revokeLink(locale, page.profile.username, site) : undefined;
   // Paused by its owner: the name, the photo and one calm sentence (no block, no counter, noindex above).
   if (found.paused) {
     return (
       <>
         <style>{rootBackground(page.profile, theme, dark)}</style>
-        <PausedPage page={page} theme={theme} privacyHref={`${site}/${locale}/datenschutz#creator-pages`} />
+        <PausedPage page={page} theme={theme} privacyHref={`${site}/${locale}/datenschutz#creator-pages`} revoke={revoke} />
       </>
     );
   }
@@ -144,9 +146,10 @@ export default async function CreatorRoute({ params }: Props) {
         // Cards of projects with a page of their own lead to /<username>/<slug>.
         projectBase={`/${page.profile.username}`}
         documents={documents}
-        // The media kit, the imprint below the page (CreatorLegal), Linkyo's privacy notice, the report form with
-        // this page's address filled in (DSA Art. 16), and "Made with Linkyo" to the sign-up on Linkyo's own site.
-        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit })}
+        // "Vertrag widerrufen" while paid appointments are offered (§ 356a BGB), the media kit, the imprint below the page
+        // (CreatorLegal), Linkyo's privacy notice, the report form with this page's address filled in (DSA Art. 16), and
+        // "Made with Linkyo" to the sign-up on Linkyo's own site.
+        footerLinks={creatorFooterLinks({ site, locale, address: pageUrl(name), imprint: hasCreatorLegal(legal) ? "#imprint" : undefined, from: name, kit, revoke })}
       />
       {/* On computers, a QR code of this page (ADR 0101): drawn here on the server with no script, beside the page where
           there is room, else at its end. It stays right after the renderer; the imprint stays the page's last part.

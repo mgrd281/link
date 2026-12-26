@@ -8,6 +8,7 @@ import { isTimeRefusal, type Refusal } from "@/features/bookings/server/respond"
 import type { FlowLang } from "@/features/bookings/visitor/flow";
 
 import { forgettable, manageState, movesLeft, readAuth, readOp, type ManageAuth, type ManageNotice, type ManageScreen } from "./model";
+import { openRevoke, sendRevoke } from "./revoke";
 import { bookingScreen, cancelScreen, codeScreen, forgetScreen, forgottenScreen, moveScreen, type BookingContext } from "./screens";
 
 /**
@@ -16,6 +17,7 @@ import { bookingScreen, cancelScreen, codeScreen, forgetScreen, forgottenScreen,
  * from the fragment); without, the page's form POSTs to it and Next.js renders the page with its answer in the POST's
  * own response (`no-store`), so the token, or the reference and the code, stay in hidden fields and never enter an
  * address. It runs B3's checks (`actionPost`, the `manage` brake) and B3's work (`runManage`); a GET never reaches it.
+ * "Vertrag widerrufen" has its own two steps with its own brake (revoke.ts): they need no booking and never end in an error.
  */
 
 const value = (form: FormData, name: string): string => {
@@ -36,14 +38,18 @@ export async function manageAction(lang: string, _previous: ManageScreen | null,
   if (!bookingRoutesOn()) return null;
   const language = LANGS.find((item) => item === lang) ?? "de";
   const op = readOp(value(form, "op"));
+  if (op.op === "revoke") return openRevoke(language, await headers(), form);
+  if (op.op === "revokeYes") return sendRevoke(language, await headers(), form);
   const auth = readAuth(value(form, "token"), value(form, "reference"), value(form, "code"));
   const typed = "reference" in auth ? auth.reference : "";
+  /** The code form with a word on why nothing opened; a link that only failed can be tried again. */
+  const shut = (notice: ManageNotice) => codeScreen(language, { reference: typed, notice, unopened: notice === "failed" && "token" in auth });
   try {
     const call = await actionPost(await headers(), "manage", form);
-    if ("ok" in call) return await codeScreen(language, { reference: typed, notice: openNotice(call) });
+    if ("ok" in call) return await shut(openNotice(call));
     const run = (input: Omit<ManageInput, "token" | "reference" | "code">) => runManage(call, { ...authInput(auth), ...input });
     const viewed = await run({ action: "view" });
-    if (isManageRefusal(viewed)) return await codeScreen(language, { reference: typed, notice: openNotice(viewed) });
+    if (isManageRefusal(viewed)) return await shut(openNotice(viewed));
     const context = (result: ManageResult): BookingContext & { call: typeof call; id: string } => ({ lang: language, auth, row: result.row, now: call.now, call, id: result.id });
     const ctx = context(viewed);
     const state = manageState(viewed.row, call.now);
@@ -96,6 +102,6 @@ export async function manageAction(lang: string, _previous: ManageScreen | null,
     }
   } catch (error) {
     console.error("bookings: manage action failed", error instanceof Error ? error.name : "unknown");
-    return codeScreen(language, { reference: typed, notice: "failed" });
+    return shut("failed");
   }
 }

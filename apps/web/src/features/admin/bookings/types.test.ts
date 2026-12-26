@@ -147,6 +147,11 @@ describe("what a reader lets pass", () => {
     expect(readSummary({ ...SUMMARY, problems: [{ ...SUMMARY.problems[0], kind: "postcard" }] })?.problems[0]?.kind).toBe("postcard");
   });
 
+  it("takes a withdrawal's e-mail that belongs to no booking", () => {
+    const loose = { ...SUMMARY.problems[0], reference: null, kind: "withdrawal" };
+    expect(readSummary({ ...SUMMARY, problems: [loose] })?.problems).toEqual([loose]);
+  });
+
   it("takes a place it does not know as no kind of place, and keeps its name", () => {
     expect(readBooking({ ...BOOKING, placeKind: "boat" })).toMatchObject({ placeKind: null, placeLabel: "Atelier" });
   });

@@ -23,7 +23,8 @@ export interface BookingsSummary {
   creatorsOn: number;
   calendars: NonNullable<SystemDatabase["calendars"]>;
   mails: { failed: number; undeliverable: number; unknown: number; due: number; retrying: number };
-  problems: (Pick<TeamMail, "kind" | "recipient" | "state" | "delivery"> & { reference: string; at: string })[];
+  /** `reference` is null for a withdrawal that names no booking for sure: its e-mails hang on none. */
+  problems: (Pick<TeamMail, "kind" | "recipient" | "state" | "delivery"> & { reference: string | null; at: string })[];
   heartbeats: Heartbeat[];
 }
 
@@ -145,7 +146,7 @@ function readMail(value: unknown): TeamMail | null {
 function readProblem(value: unknown): BookingsSummary["problems"][number] | null {
   const mail = readMailState(value);
   const { reference, at } = fields(value) ?? {};
-  return mail !== null && isText(reference) && isTime(at) ? { reference, ...mail, at } : null;
+  return mail !== null && isTextOrNull(reference) && isTime(at) ? { reference, ...mail, at } : null;
 }
 function readEvent(value: unknown): BookingRecord["events"][number] | null {
   const { at, actor, action, oldStartsAt, newStartsAt } = fields(value) ?? {};

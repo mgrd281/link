@@ -85,6 +85,8 @@ $$;
 select set_config('test.clock', pg_temp.berlin('2027-03-01 08:00')::text, true);
 
 -- ── People, pages, offers ───────────────────────────────────────────────────────────────────
+-- The version after 2026-12-25 (20270104100000) is not part of what this file tells.
+delete from public.booking_dpa_versions where version = '2027-01-15';
 delete from public.team_members;
 delete from public.bookings;
 delete from public.booking_notifications;
@@ -219,6 +221,23 @@ select is((select jsonb_agg(p - 'at') from jsonb_array_elements(pg_temp.answer('
     {"reference": "LY-NVA003", "kind": "confirmation", "recipient": "visitor", "state": "sent", "delivery": "undeliverable"},
     {"reference": "LY-ANNA02", "kind": "confirmation", "recipient": "visitor", "state": "failed", "delivery": null}]'::jsonb,
   '3 the newest e-mails that went wrong, by reference');
+-- A withdrawal's e-mails hang on no booking; the team hears of them all the same, by the number where there is one.
+savepoint withdrawn;
+insert into public.booking_withdrawals (id, request_key, request_hash, profile_id, reference, name, contract, email, locale, received_at, sure, outcome, mailed)
+  select ('c9000000-0000-4000-8000-00000000000' || i)::uuid, gen_random_uuid(), repeat('a', 64), pg_temp.who('mira'), case i when 1 then 'LY-ANNA02' end, 'Vera Weber', 'Privat',
+    'vera@example.net', 'de', public.booking_clock(), false, 'unmatched', true from generate_series(1, 2) i;
+insert into public.booking_notifications (profile_id, kind, recipient, dedupe_key, state, due_at, expires_at, finished_at, delivery)
+  select pg_temp.who('mira'), v.kind, v.recipient, v.key, v.state, public.booking_clock(), public.booking_clock() + interval '1 day', public.booking_clock() + v.later, v.delivery
+  from (values ('owner_withdrawal', 'owner', 'withdrawal:c9000000-0000-4000-8000-000000000001:owner', 'sent', interval '3 minutes', 'undeliverable'),
+    ('withdrawal', 'visitor', 'withdrawal:c9000000-0000-4000-8000-000000000002:typed', 'failed', interval '2 minutes', null),
+    ('link_resend', 'visitor', 'link:1', 'failed', interval '1 minute', null)) v (kind, recipient, key, state, later, delivery);
+select is((select jsonb_agg(p - 'at' order by n) from jsonb_array_elements(public.admin_bookings_summary() -> 'problems') with ordinality x (p, n) where n < 4), '[
+    {"reference": "LY-ANNA02", "kind": "owner_withdrawal", "recipient": "owner", "state": "sent", "delivery": "undeliverable"},
+    {"reference": null, "kind": "withdrawal", "recipient": "visitor", "state": "failed", "delivery": null},
+    {"reference": "LY-ANNA02", "kind": "owner_new", "recipient": "owner", "state": "unknown", "delivery": null}]'::jsonb,
+  '3 a withdrawal''s too, with its number or without one');
+select ok(public.admin_bookings_summary()::text !~* 'gmail|example\.(net|org)|weber|privat', '3 and nobody''s name or address with them');
+rollback to withdrawn;
 select is((select jsonb_agg(jsonb_build_array(h ->> 'job', h ->> 'lastOkAt' is not null)) from jsonb_array_elements(pg_temp.answer('summary') -> 'heartbeats') h),
   '[["bookings", true], ["bookings-parity", false]]'::jsonb, '3 the jobs'' heartbeats');
 select ok(pg_temp.answer('summary')::text !~* 'gmail|example\.(net|org)|weber|privat', '3 no visitor, no address, no calendar''s name');

@@ -40,6 +40,20 @@ describe("e-mail senders", () => {
     expect(JSON.parse(await readFile(path.join(target, files[0] ?? ""), "utf8"))).toEqual({ id, ...message });
   });
 
+  it("capture shows a message only once it is whole: whoever reads the folder meanwhile never finds half a file", async () => {
+    const sender = new CaptureEmailSender(dir);
+    const long = { ...message, text: "x".repeat(8_000_000) };
+    const state = { sending: true };
+    const sent = Promise.all([1, 2, 3].map(() => sender.send(long))).finally(() => (state.sending = false));
+    const seen: number[] = [];
+    while (state.sending) {
+      for (const file of (await readdir(dir)).filter((name) => name.endsWith(".json"))) seen.push((JSON.parse(await readFile(path.join(dir, file), "utf8")) as EmailMessage).text.length);
+    }
+    await sent;
+    expect(new Set([...seen, 8_000_000])).toEqual(new Set([8_000_000]));
+    expect((await readdir(dir)).every((name) => name.endsWith(".json"))).toBe(true);
+  });
+
   it("capture refuses to run on Vercel", async () => {
     vi.stubEnv("VERCEL", "1");
     await expect(new CaptureEmailSender(dir).send(message)).rejects.toThrow(/local tests only/);

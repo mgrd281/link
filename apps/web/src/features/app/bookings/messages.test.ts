@@ -194,9 +194,14 @@ describe("Buchungen's words", () => {
     }
   });
 
-  it("say in the contract's short points that the e-mail service keeps an address, a subject and times past the period", () => {
+  it("say in the contract's short points what stays past the period: the e-mail service's three things and the proofs, never one of them alone", () => {
     const said = { de: ["E-Mail-Dienst", "Betreff", "länger"], en: ["email service", "subject", "longer"], ar: ["خدمة البريد الإلكتروني", "الموضوع", "أطول"] } as const;
-    for (const locale of LOCALES) for (const word of said[locale]) expect(words[locale].get("app.bookings.options.dpa.points.deletion"), locale).toContain(word);
+    const months = String(BOOKING_LIMITS.purgeProofMonths);
+    for (const locale of LOCALES) {
+      const point = words[locale].get("app.bookings.options.dpa.points.deletion");
+      for (const word of [...said[locale], `${months} ${{ de: "Monate", en: "months", ar: "شهرًا" }[locale]}`]) expect(point, locale).toContain(word);
+      for (const [key, text] of words[locale]) if (key === "app.bookings.options.dpa.points.deletion" || key.startsWith("help.articles.buchungsdaten.")) expect(text, `${locale} ${key}`).not.toMatch(/Nur der E-|Only the e|وحدها/u);
+    }
   });
 
   it("call the legal notice in the setup what Einstellungen calls it", () => {

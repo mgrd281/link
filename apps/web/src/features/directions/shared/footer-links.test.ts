@@ -106,3 +106,31 @@ describe("the way into a media kit from the page's footer (ADR 0095)", () => {
     expect(footer("de", creatorFooterLinks({ locale: "de" }))).not.toContain("data-kit-link");
   });
 });
+
+describe("the way to the form 'Vertrag widerrufen' from the page's footer", () => {
+  const revoke = { href: "https://linkyo.example/de/termin?widerruf=mila", label: "Vertrag widerrufen" };
+  const kit = { href: "/mila/media-kit", label: "Media-Kit für Marken" };
+  const link = /<a data-revoke-link="true" href="([^"]*)" class="([^"]*)">(.*?)<\/a>/;
+
+  it("comes before everything else, alone or beside a media kit, in the kit link's look and without an icon", () => {
+    for (const links of [creatorFooterLinks({ locale: "de", revoke }), creatorFooterLinks({ locale: "de", revoke, kit })]) {
+      const html = footer("de", links);
+      expect(hrefs(html)[0]).toBe(revoke.href);
+      const [, , classes = "", inner = ""] = link.exec(html) ?? [];
+      expect(inner).toBe("Vertrag widerrufen");
+      for (const name of ["min-h-touch-target", "text-small", "font-semibold", "text-creator-accent-text", "hover:text-creator-fg", "focus-visible:focus-ring"]) expect(classes.split(" "), name).toContain(name);
+      expect(classes).not.toMatch(/underline|decoration-/);
+    }
+    expect(hrefs(footer("de", creatorFooterLinks({ locale: "de", revoke, kit }))).slice(0, 3)).toEqual([revoke.href, kit.href, "/de/signup"]);
+  });
+
+  it("changes nothing on a page without it, not even an id inside the footer", () => {
+    expect(creatorFooterLinks({ locale: "de", revoke: undefined })).not.toHaveProperty("revoke");
+    const ids = (html: string) => [...html.matchAll(/ id="([^"]*)"/g)].map((match) => match[1]);
+    const [plain, withKit] = [footer("de", creatorFooterLinks({ locale: "de" })), footer("de", creatorFooterLinks({ locale: "de", kit }))];
+    expect(plain).not.toContain("data-revoke-link");
+    expect(withKit).not.toContain("data-revoke-link");
+    expect(ids(plain).length).toBeGreaterThan(0);
+    expect(ids(plain)).toEqual(ids(footer("de")));
+  });
+});

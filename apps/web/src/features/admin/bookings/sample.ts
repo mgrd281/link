@@ -227,8 +227,9 @@ function seed(now: number): SampleBooking[] {
     {
       ...base,
       ...third,
-      events: [...third.events, event(cancelled.ended, "visitor", "cancelled", null)],
-      mails: [...third.mails, mail("cancelled", cancelled.ended, { sequence: 1 }), mail("owner_cancelled", cancelled.ended, { sequence: 1 })],
+      // Cancelled by a withdrawal, whose own e-mails hang on no booking (ADR 0143).
+      events: [...third.events, event(cancelled.ended, "visitor", "cancelled", null), event(cancelled.ended, "visitor", "withdrawn")],
+      mails: third.mails,
       sequence: 1,
       reference: "LY-7G0SB3",
       page: noah,
@@ -347,7 +348,9 @@ export function seedBookings(now: number) {
       const beat = (job: string, minutes: number) => ({ job, lastRunAt: iso(at - minutes * MINUTE), lastOkAt: iso(at - minutes * MINUTE) });
       const sent = bookings.flatMap((booking) => booking.mails.map((mail) => ({ ...mail, reference: booking.reference })));
       const states = Object.values<SamplePage>(PAGES).flatMap((page) => page.calendars);
-      const wrong = sent.filter((mail) => mail.state === "failed" || mail.state === "unknown" || mail.delivery === "undeliverable");
+      // The receipt of a withdrawal that named no booking for sure (ADR 0143).
+      const loose = { reference: null, kind: "withdrawal", recipient: "visitor", state: "sent", delivery: "undeliverable", createdAt: iso(at - 3 * DAY), dueAt: null, sentAt: iso(at - 3 * DAY) } as const;
+      const wrong = [...sent, loose].filter((mail) => mail.state === "failed" || mail.state === "unknown" || mail.delivery === "undeliverable");
       return {
         at: iso(at),
         days: 30,

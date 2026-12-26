@@ -61,6 +61,8 @@ export interface PublicPage {
 export interface PublicBooking {
   offer: Record<string, unknown> | null;
   hours: Record<string, unknown> | null;
+  /** Paid appointments are offered, or a visitor's time to withdraw from one still runs: the footer leads to the form. */
+  withdraw?: true | undefined;
 }
 
 /** No offer and no hours: bookings switched on, but nothing to show (a database without the bookings migration). */
@@ -276,7 +278,10 @@ export function toPublicPage(
 /** The answer of `public_page_extras()`: the feeds as `public_event_feeds()` gives them, the offer and the hours. */
 export function parseExtras(raw: unknown): { feeds: EventFeed[]; booking: PublicBooking } {
   const extras = isRecord(raw) ? raw : {};
-  return { feeds: parseFeeds(extras.feeds), booking: { offer: isRecord(extras.offer) ? extras.offer : null, hours: isRecord(extras.hours) ? extras.hours : null } };
+  return {
+    feeds: parseFeeds(extras.feeds),
+    booking: { offer: isRecord(extras.offer) ? extras.offer : null, hours: isRecord(extras.hours) ? extras.hours : null, ...(extras.withdraw === true ? { withdraw: true } : {}) },
+  };
 }
 
 /**

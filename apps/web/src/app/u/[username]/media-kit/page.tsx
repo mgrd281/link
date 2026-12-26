@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 
 import { preloadArabicFace, preloadLinkyoFace } from "@/arabic-font-preload";
 import { preloadCreatorFaces } from "@/creator-font-preload";
+import { revokeLink } from "@/features/bookings/manage/revoke-link";
 import { autoDark, schemeColor, schemeOf, schemeStyle } from "@/features/creator/auto-mode";
 import { hasCreatorLegal } from "@/features/creator/creator-legal";
 import { loadPublicPage } from "@/features/creator/public-page";
@@ -99,6 +100,7 @@ export default async function CreatorKitRoute({ params }: Props) {
   const dark = autoDark(found.theme, { rtlScript: locale === "ar" });
   const site = siteUrl().origin;
   const printAddress = kitAddress(username);
+  const revoke = found.booking?.withdraw ? await revokeLink(locale, username, site) : undefined;
   return (
     <>
       <style>{`html,body{background-color:${theme.palette.bg}}${schemeStyle(theme, dark)}`}</style>
@@ -110,7 +112,7 @@ export default async function CreatorKitRoute({ params }: Props) {
         printAddress={printAddress}
         updatedAt={found.updatedAt}
         // The creator's imprint lives on their page; the report form names the kit's own address (DSA Art. 16).
-        footerLinks={creatorFooterLinks({ site, locale, address: kitUrl(username), imprint: hasCreatorLegal(legal) ? `/${username}#imprint` : undefined, from: username })}
+        footerLinks={creatorFooterLinks({ site, locale, address: kitUrl(username), imprint: hasCreatorLegal(legal) ? `/${username}#imprint` : undefined, from: username, revoke })}
         paper={paperStyle(found.theme, locale, printAddress)}
       />
     </>

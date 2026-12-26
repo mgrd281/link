@@ -11,3 +11,9 @@ export function normaliseReference(input: unknown): string | null {
   const tail = match?.[1]?.replace(/[IL]/g, "1").replace(/O/g, "0");
   return tail !== undefined && /^[0-9A-HJKMNP-TV-Z]{6}$/.test(tail) ? `LY-${tail}` : null;
 }
+
+/**
+ * Whether a text may hold a booking number, however loosely it is typed (dashes, spaces, any case, Arabic digits). Rather
+ * too often than too seldom: `booking_numbers` in SQL reads the numbers and looks them up.
+ */
+export const mayNameReference = (text: string): boolean => /ly(?:[^0-9a-z٠-٩۰-۹]*[0-9a-z٠-٩۰-۹]){6}/i.test(text);

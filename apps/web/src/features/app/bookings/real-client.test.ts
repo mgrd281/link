@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readBusySpan, readCalendarRow, readDayStats, readExportRow, readSettings } from "./read";
+import { readBusySpan, readCalendarRow, readDayStats, readExportRow, readSettings, readState } from "./read";
 import { realClient, settingsPatch } from "./real-client";
 import { BookingsError } from "./types";
 
@@ -343,5 +343,76 @@ describe("the bookings of a period (Stats)", () => {
     expect(await refusal(realClient.stats("2025-01-01", "2026-12-23"))).toEqual(["invalid", null]);
     refuse({ code: "PGRST202" });
     expect(await refusal(realClient.stats("2026-12-01", "2026-12-23"))).toEqual(["unavailable", null]);
+  });
+});
+
+describe("the right to withdraw (ADR 0143)", () => {
+  const WITHDRAWAL = {
+    id: ID, receivedAt: "2027-05-07T03:00:00+00:00", name: "Yusuf Kaya", contract: "Beratung am 7. Mai", email: "yusuf@example.com", reference: "LY-K7M2QX", bookingId: null,
+    serviceTitle: "Beratung", startsAt: "2027-05-07T09:00:00+00:00", sure: true, outcome: "already", right: "standard", refundBy: "2027-05-21", doneAt: null,
+  };
+
+  it("reads the declarations from my_booking_withdrawals, an unknown outcome as one that matches no booking", async () => {
+    answer([WITHDRAWAL, { ...WITHDRAWAL, right: "soon", outcome: "soon", sure: false, startsAt: null }, { ...WITHDRAWAL, id: null }, { ...WITHDRAWAL, refundBy: "soon" }]);
+    const [first, second, ...rest] = await realClient.withdrawals();
+    expect(rpc).toHaveBeenCalledWith("my_booking_withdrawals", undefined);
+    expect(first).toEqual({ ...WITHDRAWAL, receivedAt: "2027-05-07T03:00:00.000Z", startsAt: "2027-05-07T09:00:00.000Z" });
+    expect(second).toMatchObject({ outcome: "unmatched", right: null, sure: false, startsAt: null });
+    expect(rest).toEqual([]);
+  });
+
+  it("marks one as done, and open again, with booking_withdrawal_done", async () => {
+    answer({ id: ID, doneAt: "2027-05-08T08:00:00+00:00" });
+    await realClient.withdrawalDone(ID, true);
+    expect(rpc).toHaveBeenLastCalledWith("booking_withdrawal_done", { withdrawal: ID, done: true });
+    refuse({ code: "P0001", message: "linkyo:notFound" });
+    expect(await refusal(realClient.withdrawalDone(ID, false))).toEqual(["notFound", null]);
+  });
+
+  it("has none of either on a database that does not know them, and passes every other failure on", async () => {
+    const missing = { code: "PGRST202", message: "Could not find the function public.my_booking_withdrawals" };
+    refuse(missing);
+    expect(await realClient.withdrawals()).toEqual([]);
+    refuse(missing);
+    expect(await realClient.agreements()).toEqual([]);
+    refuse({ code: "P0001", message: "linkyo:forbidden" });
+    expect(await refusal(realClient.agreements())).toEqual(["forbidden", null]);
+  });
+
+  it("brings what was agreed with the booking it belongs to", async () => {
+    const row = {
+      id: ID, reference: "LY-K7M2QX", status: "confirmed", source: "visitor", starts_at: "2027-05-20T08:00:00+00:00", ends_at: "2027-05-20T09:00:00+00:00", minutes: 60, service_title: "Beratung", place_kind: "studio",
+      place_label: "Studio", price_mode: "fixed", price_cents: 9000, currency: "EUR", visitor_name: "Lea Brandt", flagged: false, created_at: "2027-05-10T07:20:00+00:00",
+    };
+    rpc.mockImplementation((name) =>
+      Promise.resolve({
+        data: name === "my_booking" ? row : name === "my_booking_agreements" ? [{ id: "a1", bookingId: ID, reference: "LY-K7M2QX", startsAt: row.starts_at, agreedAt: row.created_at, withdrawal: "leisure", priceCents: 9000 }] : [],
+        error: null,
+      }),
+    );
+    expect(await realClient.detail(ID)).toMatchObject({ reference: "LY-K7M2QX", agreement: { withdrawal: "leisure", withdrawUntil: null, earlyAt: null, priceCents: 9000 } });
+    expect(rpc).toHaveBeenCalledWith("my_booking_agreements", { booking: ID });
+    rpc.mockImplementation((name) => Promise.resolve({ data: name === "my_booking" ? row : [], error: null }));
+    expect((await realClient.detail(ID))?.agreement).toBeNull();
+  });
+
+  it("reads why paid services wait while the free ones are open, and nothing it does not know", () => {
+    const paid = (value: unknown) => readState({ reasons: ["stopped", "phone", "soon"], paid: value }) ?? expect.fail("no state");
+    expect(paid({ open: false, reason: "phone" })).toMatchObject({ reasons: ["stopped", "phone"], paid: { open: false, reason: "phone" } });
+    expect(paid({ open: true, reason: null }).paid).toEqual({ open: true, reason: null });
+    expect(paid(undefined).paid).toEqual({ open: false, reason: null });
+    expect(paid({ open: false, reason: "soon" }).paid.reason).toBeNull();
+  });
+
+  it("saves the choice with each service, and refuses a price that is not fixed by its name", async () => {
+    const service = { id: ID, title: "Beratung", description: "", currency: "EUR" as const, bufferBefore: 0, bufferAfter: 0, minNoticeMinutes: null, maxDaysAhead: null, approval: null, active: true, withdrawal: "leisure" as const, options: [{ id: ID, minutes: 60, placeId: ID, priceMode: "fixed" as const, priceCents: 9000 }] };
+    refuse({ code: "P0001", message: "linkyo:invalid", details: "price" });
+    expect(await refusal(realClient.saveServices([service], 3))).toEqual(["invalid", "price"]);
+    expect(rpc).toHaveBeenLastCalledWith("booking_services_save", { services: [expect.objectContaining({ withdrawal: "leisure", options: [expect.objectContaining({ price_mode: "fixed", price_cents: 9000 })] })], expected_revision: 3 });
+  });
+
+  it("knows the refusal of a move that would change what was agreed", async () => {
+    vi.stubGlobal("fetch", () => Promise.resolve(Response.json({ ok: false, error: "agreed" }, { status: 409 })));
+    expect(await refusal(realClient.move({ booking: ID, startsAt: "2027-05-20T08:00:00.000Z", optionId: ID, key: ID, override: false }))).toEqual(["agreed", null]);
   });
 });

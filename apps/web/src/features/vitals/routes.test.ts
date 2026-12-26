@@ -46,12 +46,13 @@ describe("the kinds of pages a loading time can name", () => {
     expect(vitalsRoute("/preise")).toBe("/preise");
     expect(vitalsRoute("/pricing")).toBe("/preise");
     expect(vitalsRoute("/about")).toBe("/ueber-uns");
-    // The contract's versions are one kind of page.
+    // The contract's versions are one kind of page, and so are those of the AGB part.
     expect(vitalsRoute("/avv/*")).toBe("/avv/*");
+    expect(vitalsRoute("/agb/terminbuchung/*")).toBe("/agb/terminbuchung/*");
   });
 
   it("refuse anything else, a name above all", () => {
-    for (const sent of ["", "/mira", "/u/mira", "/p/ronja-feldkamp", "/u/*/mila-hochzeit", "/de/preise", "/preise/", "/preise?x=1", "preise", "/checkout/*", "/avv/2026-12-25", "/termin", "/p/*/termin", "/constructor", "/__proto__"]) {
+    for (const sent of ["", "/mira", "/u/mira", "/p/ronja-feldkamp", "/u/*/mila-hochzeit", "/de/preise", "/preise/", "/preise?x=1", "preise", "/checkout/*", "/avv/2026-12-25", "/agb/terminbuchung/2026-12-25", "/termin", "/p/*/termin", "/constructor", "/__proto__"]) {
       expect(vitalsRoute(sent), sent).toBeNull();
     }
   });

@@ -15,6 +15,10 @@ import type { FlowLang } from "./flow";
 export const LINK =
   "inline-flex min-h-touch-target items-center gap-1 text-small font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
 
+/** A button with a frame of its own beside the filled ones: the island's quiet buttons (island/details.tsx) as a link. */
+const OUTLINED =
+  "inline-flex min-h-touch-target items-center gap-1 rounded-creator-button border border-creator-line-strong px-4 py-2 text-small font-semibold text-creator-fg transition-colors duration-micro hover:bg-creator-surface-2 [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
+
 export const LANGS: readonly FlowLang[] = ["de", "en", "ar"];
 
 export interface Switch {
@@ -23,8 +27,8 @@ export interface Switch {
   label: string;
   /** Each language's address: links, or on step 3 the same form posted to the other language's address. */
   hrefs: Record<FlowLang, string>;
-  /** Step 3's form: the switch submits it (`intent=lang:<code>`), so every field is kept. */
-  form: string | null;
+  /** Step 3's form: the switch submits it (`intent=lang:<code>`), so every field is kept. `paid`: it orders something. */
+  form: { id: string; paid: boolean } | null;
 }
 
 /** The language switch: the names from 640 px, a `<details>` below; never on the code screen or the success view. */
@@ -39,7 +43,7 @@ export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
       );
     }
     return form ? (
-      <button type="submit" form={form} formAction={hrefs[lang]} formMethod="post" name="intent" value={`lang:${lang}`} lang={lang} className={cls}>
+      <button type="submit" form={form.id} formAction={hrefs[lang]} formMethod="post" formEncType="multipart/form-data" name="intent" value={`lang:${lang}`} lang={lang} className={cls}>
         {names[lang]}
       </button>
     ) : (
@@ -50,6 +54,15 @@ export function LanguageSwitch({ current, names, label, hrefs, form }: Switch) {
   };
   return (
     <nav aria-label={label} data-booking-hide-after="" className="shrink-0">
+      {form ? (
+        <>
+          {/* Enter in a field presses the first button of the form, which must not be a language: it sends a free
+              appointment, and does nothing where something is ordered, which only the button that says so does. */}
+          <button type="submit" form={form.id} disabled={form.paid} hidden />
+          {/* The same step drawn anew once the offer changed (the island presses it). */}
+          <button type="submit" form={form.id} formAction={hrefs[current]} formMethod="post" formEncType="multipart/form-data" name="intent" value="changed" hidden />
+        </>
+      ) : null}
       <ul className="hidden items-center sm:flex">
         {LANGS.map((lang, index) => (
           <li key={lang} className="flex items-center">
@@ -106,7 +119,8 @@ export interface ProgressProps {
 export function Progress({ label, steps, doneLabel, current, lines }: ProgressProps) {
   return (
     <div className="grid gap-2" data-booking-hide-after="">
-      <Stepper label={label} steps={steps} current={current} doneLabel={doneLabel} tone="creator" />
+      {/* With letters at twice their size the three do not fit beside each other on a phone. */}
+      <Stepper label={label} steps={steps} current={current} doneLabel={doneLabel} tone="creator" className="flex-wrap" />
       {lines.map((line) => (
         <SelectionSummary key={line.action.href} label={line.label} value={line.value} action={line.action} tone="creator" className="border-t border-creator-line pt-1" />
       ))}
@@ -343,10 +357,16 @@ export function Note({ glyph, children, quiet = false }: { glyph: ReactNode; chi
 }
 
 /** The flow's foot: the creator's legal notice, Linkyo's privacy notice, the report form, "Link erneut senden". */
-export function FlowFoot({ links, linkAgain }: { links: { href: string; label: string }[]; linkAgain: ReactNode }) {
+export function FlowFoot({ links, linkAgain, revoke }: { links: { href: string; label: string }[]; linkAgain: ReactNode; revoke: { href: string; label: ReactNode } | null }) {
   return (
     <footer className="mx-auto grid w-full max-w-creator gap-4 border-t border-creator-line px-creator-gutter py-6 text-small md:max-w-column-wide">
       {linkAgain}
+      {/* A button on a line of its own, above the legal links and unlike them: it stands out (§ 356a (1) BGB). */}
+      {revoke ? (
+        <a href={revoke.href} data-booking-revoke="" className={`${OUTLINED} justify-self-start`}>
+          {revoke.label}
+        </a>
+      ) : null}
       <ul className="flex flex-wrap gap-x-4">
         {links.map((link) => (
           <li key={link.href}>
