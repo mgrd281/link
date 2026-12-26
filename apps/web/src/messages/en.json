@@ -2800,6 +2800,7 @@
         "when": "When",
         "theirTime": "For {name}: {time} ({zone})",
         "service": "Service",
+        "agreed": "Agreed description",
         "place": "Place",
         "price": "Price",
         "reference": "Booking number",
@@ -2852,7 +2853,8 @@
           "all": "Also from every other booking {name} has with you",
           "confirm": "Delete",
           "proof": "The record of the paid booking and of a withdrawal stays for 13 months.",
-          "proofRequest": "The record of the request is deleted after 30 days at most."
+          "proofRequest": "The record of the request is deleted after 30 days at most.",
+          "proofRevoked": "The withdrawal stays for 13 months, the record of the request for 30 days at most."
         }
       },
       "toast": {

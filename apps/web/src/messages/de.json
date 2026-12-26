@@ -2800,6 +2800,7 @@
         "when": "Wann",
         "theirTime": "Für {name}: {time} ({zone})",
         "service": "Leistung",
+        "agreed": "Vereinbarte Beschreibung",
         "place": "Ort",
         "price": "Preis",
         "reference": "Buchungsnummer",
@@ -2852,7 +2853,8 @@
           "all": "Auch bei allen anderen Buchungen von {name} bei dir",
           "confirm": "Löschen",
           "proof": "Der Nachweis über die bezahlte Buchung und einen Widerruf bleibt 13 Monate.",
-          "proofRequest": "Der Nachweis über die Anfrage wird nach höchstens 30 Tagen gelöscht."
+          "proofRequest": "Der Nachweis über die Anfrage wird nach höchstens 30 Tagen gelöscht.",
+          "proofRevoked": "Der Widerruf bleibt 13 Monate, der Nachweis über die Anfrage höchstens 30 Tage."
         }
       },
       "toast": {

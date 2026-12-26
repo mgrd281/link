@@ -20,7 +20,7 @@ import { MoveView } from "./move-view";
 import { shownMails } from "./reminder-choice";
 import { FreshChip, MailChip, StatusChip } from "./status";
 import type { BookingDetail, BookingEvent, BookingMail, OwnerWarning } from "./types";
-import { canResend, dayWords, isLive, mailStamp, newKey, noMailsWord, proven, saveFile } from "./ui";
+import { canResend, dayWords, isLive, mailStamp, newKey, noMailsWord, proofWord, saveFile } from "./ui";
 import { useBookingWords } from "./words";
 
 /*
@@ -338,7 +338,7 @@ export function DetailSheet({ id, onClose }: { id: string | null; onClose: () =>
           ) : null}
           {dialog === "forget" && (detail.agreement !== null || forgetAll) ? (
             <p className="text-small text-pretty text-fg-secondary" data-forget-proof="">
-              {t(forgetAll || proven(detail.agreement) ? "dialogs.forget.proof" : "dialogs.forget.proofRequest")}
+              {t(`dialogs.forget.${forgetAll || detail.agreement === null ? "proof" : proofWord(detail.agreement)}`)}
             </p>
           ) : null}
         </ConfirmDialog>
@@ -518,6 +518,14 @@ export function DetailBody({
         {agreement?.withdrawnAt ? (
           <Fact label={t("detail.withdrawnAt")} marker="withdrawn-at">
             {stamp(agreement.withdrawnAt)}
+          </Fact>
+        ) : null}
+        {/* What the description said then, which the service may say no longer. */}
+        {agreement?.serviceDescription ? (
+          <Fact label={t("detail.agreed")} wide marker="agreed">
+            <span dir="auto" className="whitespace-pre-line">
+              {agreement.serviceDescription}
+            </span>
           </Fact>
         ) : null}
         {detail.source === "owner" ? <Fact label={t("detail.source")}>{t("detail.byYou")}</Fact> : null}

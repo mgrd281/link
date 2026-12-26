@@ -18,7 +18,7 @@ import { defaultSettings } from "./read";
 import { priceOf, WithdrawalChoice } from "./services-pane";
 import { dpaError } from "./setup-sheet";
 import type { Agreement, BookingDetail, BookingsState, GateReason, Withdrawal } from "./types";
-import { proven } from "./ui";
+import { proofWord } from "./ui";
 import { WithdrawalRow } from "./withdrawals-card";
 
 /*
@@ -124,15 +124,18 @@ describe("the setup sheet's last button without the contract", () => {
 });
 
 describe("what stays when a booking's details are deleted", () => {
-  it("is a proof of 13 months only once there was a contract or a withdrawal, else a request's 30 days", () => {
+  it("is a contract's proof and a withdrawal for 13 months, and a request without a contract for 30 days", () => {
     const at = "2027-05-01T08:00:00.000Z";
-    expect(proven(null)).toBe(false);
-    expect(proven({ contractAt: null, withdrawnAt: null })).toBe(false);
-    expect(proven({ contractAt: at, withdrawnAt: null })).toBe(true);
-    expect(proven({ contractAt: null, withdrawnAt: at })).toBe(true);
+    const [months, days] = [String(BOOKING_LIMITS.purgeProofMonths), String(BOOKING_LIMITS.purgeClosedDays)];
+    expect(proofWord({ contractAt: null, withdrawnAt: null })).toBe("proofRequest");
+    expect(proofWord({ contractAt: at, withdrawnAt: null })).toBe("proof");
+    expect(proofWord({ contractAt: at, withdrawnAt: at })).toBe("proof");
+    expect(proofWord({ contractAt: null, withdrawnAt: at })).toBe("proofRevoked");
     for (const lang of LANGS) {
-      expect(words(lang)("dialogs.forget.proof"), lang).toContain(String(BOOKING_LIMITS.purgeProofMonths));
-      expect(words(lang)("dialogs.forget.proofRequest"), lang).toContain(String(BOOKING_LIMITS.purgeClosedDays));
+      const t = words(lang);
+      expect(t("dialogs.forget.proof"), lang).toContain(months);
+      expect(t("dialogs.forget.proofRequest"), lang).toContain(days);
+      expect(t("dialogs.forget.proofRevoked"), lang).toMatch(new RegExp(`${months}.*${days}`));
     }
   });
 });
@@ -188,6 +191,15 @@ describe("a booking's facts", () => {
   });
   const nothing = () => undefined;
   const drawn = (lang: Lang, change: Partial<Agreement> | null) => draw(lang, <DetailBody detail={booking(change)} fresh={false} lapsed={false} busy={null} onMove={nothing} onAccept={nothing} onDialog={nothing} onCalendar={nothing} onResend={nothing} />);
+
+  it("say what the description said when it was booked, line by line, and nothing where it was empty", () => {
+    for (const lang of LANGS) {
+      const label = words(lang)("detail.agreed");
+      const html = drawn(lang, { serviceDescription: "Schnitt und Farbe.\nMit Beratung." });
+      expect(html, lang).toMatch(new RegExp(`data-agreed=""[^]*${label}[^]*<span dir="auto" class="whitespace-pre-line">Schnitt und Farbe.\nMit Beratung.</span>`));
+      for (const change of [{ serviceDescription: null }, null]) expect(text(drawn(lang, change)), lang).not.toContain(label);
+    }
+  });
 
   it("name the last day of the period and the start that was asked for", () => {
     for (const lang of LANGS) {
