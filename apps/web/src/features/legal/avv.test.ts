@@ -15,7 +15,7 @@ const textOf = (doc: readonly LegalBlock[]): string => doc.map((block) => (block
 /** The text of each version as it went on the site: the contract, then the part "Terminbuchung" of the AGB. Never change a line here, add one. */
 const PUBLISHED: Readonly<Record<AvvVersion, string>> = {
   "2026-12-25": "a6c9c4cc36b5798179da1c9b9c6d5f1d91d442a6cb8c78b11fcab16d0fcaf37f",
-  "2027-01-15": "889f71d9817d2987bc800383feeb3bde0fd2cd8ee987ef3b2d6e744ebc25cf00",
+  "2027-01-15": "b3eb075ba67482369f11f0755e906b685cd62d0f400f83bd8cbcfdeb31405b2b",
 };
 
 describe("the contract for data processing (/avv, ADR 0142)", () => {
@@ -62,6 +62,8 @@ describe("the contract for data processing (/avv, ADR 0142)", () => {
       "Online buchbar sind nur Leistungen mit festem Preis und kostenlose Leistungen.",
       "Diese Funktion stellen wir für Sie bereit, solange ein Widerruf möglich ist, auch wenn Sie keine Buchungen mehr annehmen.",
       "Solange ein Verbraucher den Vertrag widerrufen kann, verlangen Sie für eine Absage keine Gebühr.",
+      // The limit against guessing (booking_withdraw), which leaves only the personal link sure.
+      "ordnen wir zum Schutz vor Missbrauch einen Widerruf ohne diesen Link keiner Buchung zu: Dann geben wir ihn nur an Sie weiter, und den Termin sagen Sie selbst ab.",
       "Ob der Widerruf wirksam ist, prüfen wir nicht.",
       // An exception (§ 312g (2) BGB) has no notice to show.
       "Ihre Angaben aus dem Impressum und, wo ein Widerrufsrecht gilt, die Widerrufsbelehrung und das Muster-Widerrufsformular.",

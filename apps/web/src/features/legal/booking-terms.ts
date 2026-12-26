@@ -166,7 +166,10 @@ const TEXTS: Readonly<Record<AvvVersion, readonly LegalBlock[]>> = {
         "Wir nehmen den Widerruf für Sie entgegen, bestätigen dem Verbraucher den Eingang und geben ihn sofort an Sie weiter: " +
         "in Ihrer Übersicht und in der Regel auch per E-Mail. " +
         "Passt er sicher zu einer Buchung (über den Link aus der E-Mail oder mit Buchungsnummer und E-Mail-Adresse der Buchung), ist die Frist nicht abgelaufen " +
-        "und hat der Termin noch nicht begonnen, sagen wir den Termin für Sie ab. Ob der Widerruf wirksam ist, prüfen wir nicht.",
+        "und hat der Termin noch nicht begonnen, sagen wir den Termin für Sie ab. " +
+        "Kamen an diesem Tag schon mehrere Versuche mit einer falschen Buchungsnummer oder E-Mail-Adresse, ordnen wir zum Schutz vor Missbrauch " +
+        "einen Widerruf ohne diesen Link keiner Buchung zu: Dann geben wir ihn nur an Sie weiter, und den Termin sagen Sie selbst ab. " +
+        "Ob der Widerruf wirksam ist, prüfen wir nicht.",
     ),
     p(
       "Sie prüfen jeden Widerruf und antworten dem Verbraucher. " +
