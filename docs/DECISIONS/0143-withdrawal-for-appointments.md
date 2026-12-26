@@ -141,7 +141,7 @@ the e-mails and the proof are Linkyo's work for them.
 
 - A creator who wants to sell needs a telephone number in the legal notice, which visitors see.
 - Services with several prices get one option for each; a service holds up to 8.
-- What it weighs: the booking page's style sheets 20,869 B of 21,000 (20,872 before), step 3's island 11,472 B of 12,000
-  (10,858 before), the island of `/termin` 6,110 B of 12,000, the code of `/u/[username]` 22,749 B of 22,900 (22,747
-  before), the first load of `/app/bookings` in the demo 355.7 KB of 420, `/admin/bookings` uncompressed 1,006.3 KB of 1,012
+- What it weighs: the booking page's style sheets 20,869 B of 21,000 (20,872 before), step 3's island 11,492 B of 12,000
+  (10,858 before), the island of `/termin` 6,493 B of 12,000, the code of `/u/[username]` 22,749 B of 22,900 (22,747
+  before), the first load of `/app/bookings` in the demo 355.7 KB of 420, `/admin/bookings` uncompressed 1,006.4 KB of 1,012
   (996.5 before). No limit moved. A confirmation with notice and form is about 11 KB of HTML.
