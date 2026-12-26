@@ -1,5 +1,6 @@
 "use server";
 
+import { EMAIL } from "@/features/bookings/email-rule";
 import { bookingsEnabled } from "@/lib/flags";
 
 import { NO_FIELDS, type FieldName, type Fields, type FlowOutcome } from "../outcome";
@@ -15,8 +16,6 @@ const value = (form: FormData, name: string): string => {
   const entry = form.get(name);
   return typeof entry === "string" ? entry.slice(0, 400) : "";
 };
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 // A server action is async by contract, even one that reads nothing.
 // eslint-disable-next-line @typescript-eslint/require-await

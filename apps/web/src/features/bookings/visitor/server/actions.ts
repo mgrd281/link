@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { EMAIL } from "@/features/bookings/email-rule";
 import { createBooking } from "@/features/bookings/server/create";
 import { actionPost, bookingRoutesOn } from "@/features/bookings/server/guard";
 import { isTimeRefusal, type Refusal } from "@/features/bookings/server/respond";
@@ -50,8 +51,6 @@ const stateOf = (form: FormData): ShownState => ({
   endsAt: value(form, "endsAt"),
   expiresAt: value(form, "expiresAt") || null,
 });
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 /**
  * The fields' own problems, every one at once, in the form's order (the database checks them again). The box for the early

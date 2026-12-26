@@ -4,6 +4,7 @@ import { Banner, Button, icons, Select, Sheet, toast } from "@linkyo/ui";
 import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useState } from "react";
 
+import { EMAIL } from "@/features/bookings/email-rule";
 import { formatMinutes, zoneLabel } from "@/features/bookings/format";
 import { haptic } from "@/lib/haptics";
 import { dayIn, wallToInstant } from "@/lib/time/zoned";
@@ -31,8 +32,6 @@ import { useBookingWords } from "./words";
  * If one of them goes missing while something is typed (another tab, a new version of the contract), the form stays with
  * what was typed and says it above; what was typed is there again after the way to Optionen.
  */
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 interface Draft {
   optionId: string;

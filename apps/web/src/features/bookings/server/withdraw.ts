@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { isUsernameFormat } from "@linkyo/blocks/rules";
 import * as z from "zod";
 
+import { EMAIL } from "@/features/bookings/email-rule";
 import { REVOKE_FIELDS, REVOKE_MAX, type RevokeField } from "@/features/bookings/manage/model";
 import { loadPublicPage } from "@/features/creator/public-page";
 import { CREATOR_DOMAIN } from "@/lib/page-url";
@@ -38,8 +39,6 @@ export interface Declaration {
 }
 
 const words = (max: number) => z.string().trim().min(1).max(max);
-/** The address as booking_withdraw checks it. */
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const FIELDS = {
   name: words(REVOKE_MAX.name),

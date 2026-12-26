@@ -6,6 +6,7 @@ import { USERNAME_MAX, USERNAME_MIN, USERNAME_PATTERN } from "@linkyo/blocks/rul
 import { createTranslator } from "next-intl";
 import * as z from "zod";
 
+import { EMAIL } from "@/features/bookings/email-rule";
 import { canonicalZone } from "@/features/bookings/zones";
 import type { Db } from "@/lib/supabase/server";
 
@@ -119,7 +120,7 @@ export function readBookingBody(raw: unknown): BookingRequest | Refusal {
   const name = oneLine(body.name);
   if (name === "" || name.length > FIELD_MAX.name) return invalid("name");
   const email = body.email.trim().toLowerCase();
-  if (normaliseEmail(email) === null || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return invalid("email");
+  if (normaliseEmail(email) === null || !EMAIL.test(email)) return invalid("email");
   const phone = oneLine(body.phone);
   if (phone.length > FIELD_MAX.phone) return invalid("phone");
   const address = oneLine(body.address);

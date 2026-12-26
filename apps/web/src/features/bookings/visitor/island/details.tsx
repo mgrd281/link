@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type SubmitEvent as FormSubmit } from "react";
 import { flushSync } from "react-dom";
 
+import { EMAIL } from "@/features/bookings/email-rule";
 import { formatOffset, formatTime, listComma } from "@/features/bookings/format";
 import { useEarlyInput } from "@/lib/early-input";
 import { offsetMinutes } from "@/lib/time/zoned-core";
@@ -126,7 +127,6 @@ const QUIET =
 const LINK =
   "inline-flex min-h-touch-target items-center gap-1 text-small font-semibold text-creator-accent-text transition-colors duration-micro hover:text-creator-fg [--color-focus:var(--creator-fg)] focus-visible:focus-ring motion-reduce:transition-none";
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const ERROR_WORD: Record<FieldName, DetailsWord> = { name: "errorName", email: "errorEmail", phone: "errorPhone", address: "errorAddress", note: "errorNote", early: "errorEarly" };
 const TIME_ERRORS = ["taken", "busy", "closed", "cap", "notice", "window"];
 const FIELD_NAMES: readonly FieldName[] = ["name", "email", "phone", "address", "note", "early"];
