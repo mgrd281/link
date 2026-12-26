@@ -20,7 +20,7 @@ type Locale = keyof typeof MESSAGES;
 const STORAGE_KEY = "linkyo.demo.v1";
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 /** The one order (`SETTINGS_PANES`, features/app/routes.ts). */
-const PANES = ["plan", "address", "legal", "visibility", "publishing", "account"] as const;
+const PANES = ["plan", "address", "domain", "legal", "visibility", "publishing", "versions", "assistants", "account"] as const;
 const LAPTOP = { width: 1440, height: 900 } as const;
 
 /** What the iPhone app's document-start script does (e2e/app-mode-app.spec.ts). */

@@ -15,7 +15,7 @@ import { createRealAccount, expect, realEnabled, seedPage, service, signIn, test
 
 /**
  * The smart music link with real accounts (ADR 0123): the local stack, the app's own route (/api/music-links) and the
- * stores' local stand-in (e2e/mocks/music.handler.mjs, started with E2E_MOCKS=1 on MOCK_MUSIC_PORT, default 54396).
+ * stores' local stand-in (e2e/mocks/music.handler.mjs, started with E2E_MOCKS=1 on MOCK_MUSIC_PORT, default 54394).
  * The server running the tests has every store's base address on that port and the stand-in's dummy keys (see the
  * ADR, "Tests"), so every store is on and nothing reaches a real store.
  *
@@ -38,17 +38,17 @@ import { createRealAccount, expect, realEnabled, seedPage, service, signIn, test
  *    request names a test account.
  *
  * Run (the lead): a build with real accounts, then
- *   E2E_SUPABASE=1 E2E_MOCKS=1 SUPABASE_SECRET_KEY=… MOCK_MUSIC_PORT=54396 \
- *   DEEZER_API_BASE=http://127.0.0.1:54396/deezer ITUNES_API_BASE=http://127.0.0.1:54396/itunes \
- *   SPOTIFY_API_BASE=http://127.0.0.1:54396/spotify/v1 SPOTIFY_ACCOUNTS_BASE=http://127.0.0.1:54396/spotify-accounts \
- *   SPOTIFY_OEMBED_BASE=http://127.0.0.1:54396/spotify-oembed YOUTUBE_API_BASE=http://127.0.0.1:54396/youtube/v3 \
- *   TIDAL_API_BASE=http://127.0.0.1:54396/tidal/v2 TIDAL_AUTH_BASE=http://127.0.0.1:54396/tidal-auth/v1 \
+ *   E2E_SUPABASE=1 E2E_MOCKS=1 SUPABASE_SECRET_KEY=… MOCK_MUSIC_PORT=54394 \
+ *   DEEZER_API_BASE=http://127.0.0.1:54394/deezer ITUNES_API_BASE=http://127.0.0.1:54394/itunes \
+ *   SPOTIFY_API_BASE=http://127.0.0.1:54394/spotify/v1 SPOTIFY_ACCOUNTS_BASE=http://127.0.0.1:54394/spotify-accounts \
+ *   SPOTIFY_OEMBED_BASE=http://127.0.0.1:54394/spotify-oembed YOUTUBE_API_BASE=http://127.0.0.1:54394/youtube/v3 \
+ *   TIDAL_API_BASE=http://127.0.0.1:54394/tidal/v2 TIDAL_AUTH_BASE=http://127.0.0.1:54394/tidal-auth/v1 \
  *   SPOTIFY_CLIENT_ID=mock-spotify-id SPOTIFY_CLIENT_SECRET=mock-spotify-secret YOUTUBE_API_KEY=mock-youtube-key \
  *   TIDAL_CLIENT_ID=mock-tidal-id TIDAL_CLIENT_SECRET=mock-tidal-secret \
  *   pnpm --filter @linkyo/web exec playwright test e2e/music-link-real.spec.ts --project desktop
  */
 
-const MOCK = `http://127.0.0.1:${process.env.MOCK_MUSIC_PORT ?? "54396"}`;
+const MOCK = `http://127.0.0.1:${process.env.MOCK_MUSIC_PORT ?? "54394"}`;
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const SHOTS = process.env.MUSIC_SHOTS ?? "";
 const MESSAGES = { de, en, ar } as const;

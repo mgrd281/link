@@ -10,6 +10,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "../src/lib/supabase/database.types";
 import de from "../src/messages/de.json" with { type: "json" };
 
+import { bookingsOn, seedBookingAccount } from "./bookings";
 import { createRealAccount, expect, grantPro, realEnabled, seedPage, service, signIn, test, uniqueName, type RealAccount } from "./real";
 
 /**
@@ -35,6 +36,9 @@ import { createRealAccount, expect, grantPro, realEnabled, seedPage, service, si
  * 4. A page in German and English on its active domain (ADR 0124): `/en` in English with its canonical, hreflang and
  *    og:url on the domain, `/` in English for `Accept-Language: en` and in German for German, the footer's
  *    `/en/<name>` led to `/en` (308), a language the page does not offer led to `/`, the fan result still to the site.
+ * 5. Appointments on an active domain (ADR 0110; needs a build and a server with NEXT_PUBLIC_BOOKINGS=1): `/termin` is
+ *    the flow under its own enforced policy, in the language `?lang=` names, without a cookie; the page's own links and
+ *    a language in front of the name lead there (308); managing a booking is on the site (307).
  */
 
 const MOCK = `http://127.0.0.1:${process.env.MOCK_VERCEL_PORT ?? "54395"}`;
@@ -56,14 +60,14 @@ function hostGet(
   pathname: string,
   ip: string,
   headers: Record<string, string> = {},
-): Promise<{ status: number; location: string; cookies: string[]; body: string }> {
+): Promise<{ status: number; location: string; cookies: string[]; policy: string; body: string }> {
   const base = new URL(baseURL);
   return new Promise((resolve, reject) => {
     const outgoing = httpRequest({ hostname: base.hostname, port: base.port, path: pathname, method: "GET", headers: { host, "x-forwarded-for": ip, accept: "text/html", ...headers } }, (response) => {
       const chunks: Buffer[] = [];
       response.on("data", (chunk: Buffer) => chunks.push(chunk));
       response.on("end", () =>
-        resolve({ status: response.statusCode ?? 0, location: response.headers.location ?? "", cookies: response.headers["set-cookie"] ?? [], body: Buffer.concat(chunks).toString("utf8") }),
+        resolve({ status: response.statusCode ?? 0, location: response.headers.location ?? "", cookies: response.headers["set-cookie"] ?? [], policy: String(response.headers["content-security-policy"] ?? ""), body: Buffer.concat(chunks).toString("utf8") }),
       );
     });
     outgoing.on("error", reject);
@@ -294,5 +298,47 @@ test.describe("custom domains with real accounts @real", () => {
     expect(plain.location).toMatch(/^(https?:\/\/[^/]+)?\/$/);
     // The fan list's result still goes to the site in a language.
     expect((await hostGet(base, host, "/en/fans/sent", ip)).status).toBe(307);
+  });
+
+  test("5. appointments on the domain: the flow at /termin, the page's links led there, managing on the site (ADR 0110) @real", async ({ tag, ip, baseURL }) => {
+    test.skip(!bookingsOn, "Needs a build and a server with NEXT_PUBLIC_BOOKINGS=1.");
+    const owner = await seedBookingAccount({ prefix: "dombk", title: `Beratung ${tag}` });
+    await grantPro(owner.id);
+    const host = `termin.${tag}.example.test`;
+    const now = new Date().toISOString();
+    const { error } = await service().from("custom_domains").insert({ profile_id: owner.id, hostname: host, status: "active", verified_at: now, active_at: now, last_checked_at: now });
+    if (error) throw new Error(error.message);
+    const base = baseURL ?? "http://localhost:3100";
+    const langOf = (html: string) => /<html[^>]*\slang="([a-z]{2})"/.exec(html)?.[1] ?? null;
+
+    // The page leads into its flow with a Linkyo-style address (one cached copy for both hosts), which the host shortens.
+    const home = await hostGet(base, host, "/", ip);
+    expect(home.status).toBe(200);
+    expect(home.body).toContain(`href="/${owner.username}/termin`);
+    for (const [path, to] of [
+      [`/${owner.username}/termin`, "/termin"],
+      [`/en/${owner.username}/termin`, "/termin?lang=en"],
+    ] as const) {
+      const led = await hostGet(base, host, path, ip);
+      expect(led.status, path).toBe(308);
+      expect(led.location.replace(/^https?:\/\/[^/]+/, ""), path).toBe(to);
+    }
+
+    for (const [path, language] of [
+      ["/termin", "de"],
+      ["/termin?lang=en", "en"],
+    ] as const) {
+      const flow = await hostGet(base, host, path, ip);
+      expect(flow.status, path).toBe(200);
+      expect(langOf(flow.body), path).toBe(language);
+      expect(flow.body, path).toContain(`Beratung ${tag}`);
+      expect(flow.policy, path).toContain("frame-ancestors 'none'");
+      expect(flow.cookies, path).toEqual([]);
+    }
+
+    const manage = await hostGet(base, host, "/de/termin", ip);
+    expect(manage.status).toBe(307);
+    expect(manage.location).toMatch(/\/de\/termin$/);
+    expect(new URL(manage.location, base).host).not.toBe(host);
   });
 });

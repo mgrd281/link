@@ -52,6 +52,8 @@ single lane:
 | Ticketmaster stand-in (`MOCK_TICKETMASTER_PORT`) | 54397 | 55300 + N |
 | Instagram stand-in (`MOCK_INSTAGRAM_PORT`, reserved: no stand-in yet) | — | 55400 + N |
 | Stand-in for creators' calendars (`MOCK_CALENDAR_PORT`; the app reads it only with `BOOKING_CALENDAR_TEST_PORT` set to the same port) | 54396 | 55500 + N |
+| Vercel and DNS stand-in for custom domains (`MOCK_VERCEL_PORT`) | 54395 | 55600 + N |
+| Stand-in for the music stores (`MOCK_MUSIC_PORT`) | 54394 | 55700 + N |
 
 - Stop only your own server, by port: `fuser -k "$PORT/tcp"`. Never `pkill` by name: it stops other lanes' servers.
 - Leave `PW_REUSE_SERVER` unset, so a run never tests a server another lane started.

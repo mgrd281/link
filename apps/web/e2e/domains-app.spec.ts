@@ -120,8 +120,8 @@ async function openPane(page: Page, locale: Locale) {
   const m = MESSAGES[locale].app;
   await page.goto(`/${locale}/app/settings`);
   await expect(heading(page)).toBeVisible();
-  // The Settings list's row (wide screens also list the pane in the section panel beside it).
-  await page.locator("#main").getByRole("link", { name: m.settings.panes.domain }).first().click();
+  // A row of the Settings list, or on a laptop the section panel beside it (ADR 0135: no row twice).
+  await page.locator("#main, #nav-panel").getByRole("link", { name: m.settings.panes.domain, exact: true }).filter({ visible: true }).first().click();
   await page.waitForURL(`**/${locale}/app/settings/domain`);
   await expect(heading(page)).toHaveText(m.settings.panes.domain);
 }
@@ -283,15 +283,18 @@ test.describe("custom domains in the dashboard (demo, ADR 0125)", () => {
     });
   }
 
-  test("honest pricing: no own domain in the plan pane while the switch is off, planned under Pro in the pricing", async ({ page }) => {
+  test("honest pricing: no own domain in the plan pane while the switch is off, planned on /funktionen and not in the pricing", async ({ page }) => {
     await signedIn(page, "de");
     await page.goto("/de/app/settings/plan");
     await expect(heading(page)).toBeVisible();
     await expect(page.locator("#main").getByText(de.app.settings.plan.includes.domain)).toHaveCount(0);
 
+    // What is planned stands on /funktionen alone (programme D3.4): the home page's plans and /preise do not name it.
     await page.goto("/de");
-    const line = page.locator('#pricing [data-plan="pro"] li', { hasText: de.marketing.pricing.pro.lines.domain });
-    await expect(line).toHaveCount(1);
-    await expect(line).toHaveAttribute("data-when", "planned");
+    await expect(page.locator("#pricing")).not.toContainText(de.marketing.pricing.pro.lines.domain);
+    await page.goto("/de/preise");
+    await expect(page.getByRole("table")).not.toContainText(de.marketing.pricing.pro.lines.domain);
+    await page.goto("/de/funktionen#geplant");
+    await expect(page.locator('[data-planned="domain"]')).toContainText(de.marketing.pricing.pro.lines.domain);
   });
 });

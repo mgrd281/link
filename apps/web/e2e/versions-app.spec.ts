@@ -119,9 +119,9 @@ test.describe("Settings › Versions (ADR 0120)", () => {
       const v = m.app.versions;
       await seed(page);
 
-      // From Settings › Deine Seite.
+      // From Settings › Deine Seite: a row of the list, or on a laptop the panel beside it (ADR 0135).
       await page.goto(`/${locale}/app/settings`);
-      await page.locator("#main").getByRole("link", { name: m.app.settings.rows.versions }).click();
+      await page.locator("#main, #nav-panel").getByRole("link", { name: m.app.settings.panes.versions, exact: true }).filter({ visible: true }).first().click();
       await page.waitForURL(`**/${locale}/app/settings/versions`);
       await expect(heading(page)).toHaveText(v.title);
       await expect(page.locator("html")).toHaveAttribute("dir", locale === "ar" ? "rtl" : "ltr");

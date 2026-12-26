@@ -125,16 +125,28 @@ test.describe("the share cards of a creator's page @real", () => {
   });
 
   // The delete route names the addresses the stored copies still have. A project removed by a plain save is in none of them,
-  // and an address in capitals never was: their kept answers outlived the account, picture and words.
-  test("nothing of an account is left after its deletion: not a project removed before, nor an address asked for in capitals @real", async ({ page }) => {
+  // nor is the page as a visitor's languages ask for it (ADR 0124): their kept answers outlived the account, picture and
+  // words. An address in capitals under /u keeps nothing at all: it is never a page (`/<NAME>` leads to `/<name>`).
+  test("nothing of an account is left after its deletion: not a project removed before, nor the page kept for a visitor's languages, nor an address in capitals @real", async ({ page }) => {
     const mira = await owner("card-rest");
     const turm: Block = { ...PROJECT, id: "p2", slug: "turm", title: "Turm", was: ["alter-turm"] };
     const whole = pageOf(mira.username, "Mira Okafor");
     await write(mira, { ...whole, blocks: [...whole.blocks, turm] });
     const shouted = mira.username.toUpperCase();
-    const paths = [`/${mira.username}/turm`, `/${mira.username}/alter-turm`, `/u/${mira.username}/turm/opengraph-image`, `/u/${shouted}`, `/u/${shouted}/opengraph-image`, `/u/${shouted}/turm/opengraph-image`];
+    const ranked = `${mira.username}~~en-ar`;
+    const paths = [
+      `/${mira.username}/turm`,
+      `/${mira.username}/alter-turm`,
+      `/u/${mira.username}/turm/opengraph-image`,
+      `/u/${ranked}`,
+      `/u/${ranked}/turm`,
+      `/u/${ranked}/opengraph-image`,
+      `/u/${shouted}`,
+      `/u/${shouted}/opengraph-image`,
+      `/u/${shouted}/turm/opengraph-image`,
+    ];
     const ask = async () => Promise.all(paths.map(async (path) => (await page.request.get(path, { maxRedirects: 0 })).status()));
-    const shown = [200, 307, 200, 200, 200, 200];
+    const shown = [200, 307, 200, 200, 200, 200, 404, 404, 404];
     expect(await ask()).toEqual(shown);
     await write(mira, whole);
     // Kept as they were: the save drops nothing (the page's minute).

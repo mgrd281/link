@@ -391,11 +391,10 @@ test.describe("page service and checkout @real", () => {
     await expect(card("pro").getByRole("link", { name: "Pro bestellen" })).toHaveAttribute("href", "/de/checkout/pro");
     await expect(card("service").getByRole("link", { name: "Zum Seitenservice" })).toHaveAttribute("href", "/de/service");
     // The fan list itself is on every plan (ADR 0122): for Pro, only sending e-mails to it is planned. Its own domain
-    // (ADR 0125) is in Pro where this build can connect domains (the Vercel token and project are set), planned where it
-    // cannot; the answer says what the Pro card says.
-    const domain = card("pro").locator("li", { hasText: "Eigene Domain" });
-    await expect(domain).toHaveCount(1);
-    const domainsLive = (await domain.getAttribute("data-when")) === "now";
+    // (ADR 0125) is a live line of the Pro card where this build can connect domains (the Vercel token and project are
+    // set); where it cannot, the card leaves it out (planned lines are on /funktionen). The answer says what the card says.
+    const domainsLive = (await card("pro").locator("li", { hasText: "Eigene Domain" }).count()) === 1;
+    await expect(card("pro").locator('li[data-when="now"]', { hasText: "Eigene Domain" })).toHaveCount(domainsLive ? 1 : 0);
     await expect(page.locator("#faq")).toContainText(
       domainsLive
         ? "Pro enthält KI-Entwürfe und deine eigene Domain; Verkauf und E-\u2060Mails an deine Fan-Liste sind geplant."

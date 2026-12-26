@@ -114,8 +114,8 @@ test.describe("Settings › Visibility (D-09)", () => {
     await expect(search).toBeChecked();
     expect(await stored(page)).toBeNull();
 
-    // The page, then the texts; the switch for manual publishing (ADR 0098) has a pane of its own.
-    expect(await page.locator("#main h2[id^=visibility-]").evaluateAll((titles) => titles.map((title) => title.id))).toEqual(["visibility-page", "visibility-texts", "visibility-computers"]);
+    // The page, then the texts, computers and the footer (ADR 0121); the switch for manual publishing (ADR 0098) has a pane of its own.
+    expect(await page.locator("#main h2[id^=visibility-]").evaluateAll((titles) => titles.map((title) => title.id))).toEqual(["visibility-page", "visibility-texts", "visibility-computers", "visibility-footer"]);
     await expect(page.locator("#manual-publishing")).toHaveCount(0);
 
     // The previews show today's defaults: the name and the bio.

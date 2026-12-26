@@ -52,7 +52,7 @@ for (const locale of LOCALES) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const table = page.getByRole("table");
     await expect(table.getByRole("columnheader")).toHaveCount(3);
-    await expect(table.getByRole("row")).toHaveCount(9);
+    await expect(table.getByRole("row")).toHaveCount(11);
     // Pro has what Free has, and the AI drafts; a state is a word for screen readers, not only a sign.
     await expect(table.locator('[data-row="drafts"] td').nth(0)).toContainText(words.sitePages.pricing.compare.excluded);
     await expect(table.locator('[data-row="drafts"] td').nth(1)).toContainText(words.sitePages.pricing.compare.included);

@@ -23,6 +23,17 @@ const switches = (file: string) =>
 /** Specs of other builds that know the switch only to leave a case out. */
 const STEP_ASIDE = ["arabic-font-preload-app.spec.ts", "settings-panes-app.spec.ts", "sign-out-others-app.spec.ts", "theme-app.spec.ts"];
 
+describe("the local stand-ins for other services", () => {
+  it("have a port of their own each: e2e/mocks/server.mjs starts them all at once", () => {
+    const ports = readdirSync(path.join(WEB, "e2e/mocks"))
+      .filter((file) => file.endsWith(".handler.mjs"))
+      .map((file) => /^export const port = Number\(process\.env\.MOCK_\w+_PORT \?\? (\d+)\);$/m.exec(read(`e2e/mocks/${file}`))?.[1] ?? `${file}: no port`);
+    expect(ports.length).toBeGreaterThanOrEqual(6);
+    expect(ports.toSorted()).toEqual([...new Set(ports)].toSorted());
+    expect(ports.filter((port) => !/^\d+$/.test(port))).toEqual([]);
+  });
+});
+
 describe("the specs that need the stand-in", () => {
   it("are all on the list, in order: every spec that reads E2E_STUB is there or among those that step aside", () => {
     const asking = readdirSync(path.join(WEB, "e2e")).filter((file) => file.endsWith(".spec.ts") && switches(file).has("E2E_STUB"));

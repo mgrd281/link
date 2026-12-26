@@ -149,7 +149,7 @@ per account; in-memory per instance like every route limiter (ADR 0090). `limits
   `musicStoresAsked`), `app/api/music-links/route.test.ts` (18: auth, demo 404, off switch, limits, refusals),
   `app/api/limits.test.ts` (both lookup limits), `music-lookup/apply.test.ts` and `sample.test.ts`, the legal texts
   (`texts.test.ts`), the messages' parity, `packages/blocks` (`detect.test.ts`: Anghami).
-- The local stand-in `e2e/mocks/music.handler.mjs` (port `MOCK_MUSIC_PORT`, default 54396; started by `E2E_MOCKS=1`)
+- The local stand-in `e2e/mocks/music.handler.mjs` (port `MOCK_MUSIC_PORT`, default 54394; started by `E2E_MOCKS=1`)
   serves Deezer, iTunes, Spotify (API, accounts, oEmbed), YouTube and TIDAL with four made-up releases: "Nachtstrom"
   (ISRC on every store), "Glasland" (an EP by its UPC, Spotify with a leading zero), "Kupferlicht" (only by name) and
   "Leerlauf" (only on Deezer); `/__music/fail`, `/__music/reset` (unit tests only) and `/__music/requests`.

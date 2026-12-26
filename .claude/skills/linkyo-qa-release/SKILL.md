@@ -137,9 +137,11 @@ PW_CHROMIUM_PATH=/opt/pw-browsers/chromium npx playwright test --project desktop
   Sample pages roll their dates (weeks for examples, months for `/directions`):
   a spec that reads the sample's months mirrors the roll (`long-lists-app.spec.ts`, `sampleMonthsRolled`).
 - **Several lanes at once (the 2026-12 build program).** Lane N uses `PORT=3100+N`, `MOCK_ANTHROPIC_PORT=55100+N`,
-  `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N`, `MOCK_INSTAGRAM_PORT=55400+N`, `MOCK_VERCEL_PORT=55600+N` (custom domains'
-  Vercel and DNS stand-in, default 54395) and, for the specs of connected calendars, `MOCK_CALENDAR_PORT=55500+N` with `BOOKING_CALENDAR_TEST_PORT` set to the same port and
-  `E2E_MOCKS=1`; the defaults stay for CI. The local Supabase stack is one per machine: wrap every `pnpm db:*` command
+  `MOCK_STRIPE_PORT=55200+N`, `MOCK_TICKETMASTER_PORT=55300+N`, `MOCK_INSTAGRAM_PORT=55400+N`, `MOCK_VERCEL_PORT=55600+N`
+  (custom domains' Vercel and DNS stand-in, default 54395), `MOCK_MUSIC_PORT=55700+N` (the music stores' stand-in,
+  default 54394) and, for the specs of connected calendars, `MOCK_CALENDAR_PORT=55500+N` with
+  `BOOKING_CALENDAR_TEST_PORT` set to the same port and `E2E_MOCKS=1`; the defaults stay for CI. No two stand-ins share
+  a default (`src/lib/stub-specs.test.ts`): `E2E_MOCKS=1` starts them all at once. The local Supabase stack is one per machine: wrap every `pnpm db:*` command
   and every `@real`/`@global` run in `flock /tmp/linkyo-db.lock -c '<command>'`. A Playwright filter is a regular
   expression over file paths, so `app.spec` also matches every `*-app.spec.ts`; name a single file as
   `e2e/app.spec.ts`.

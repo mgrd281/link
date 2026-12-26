@@ -43,6 +43,9 @@ async function translated(prefix: string): Promise<RealAccount> {
 }
 
 async function axe(page: Page, label: string) {
+  // A page just opened is still changing over from the last one: measured halfway, a colour is not the page's. (Not the
+  // hero's own fade: it follows the scrolling and never ends.)
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.timeline instanceof DocumentTimeline).map((animation) => animation.finished.catch(() => undefined))));
   const results = await new AxeBuilder({ page }).withTags(WCAG).analyze();
   expect(
     results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`),

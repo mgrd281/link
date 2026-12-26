@@ -4,16 +4,16 @@
 // than a store's own only on a loopback address and only off Vercel (features/music-links/server/config.ts). Every
 // release, artist, id, code and picture address here is made up.
 //
-// One server, one path prefix per store (point the app's variables at them, port MOCK_MUSIC_PORT, default 54396):
+// One server, one path prefix per store (point the app's variables at them, port MOCK_MUSIC_PORT, default 54394):
 //
-//   DEEZER_API_BASE        http://127.0.0.1:54396/deezer
-//   ITUNES_API_BASE        http://127.0.0.1:54396/itunes
-//   SPOTIFY_API_BASE       http://127.0.0.1:54396/spotify/v1       (Bearer mock-spotify-token, else 401)
-//   SPOTIFY_ACCOUNTS_BASE  http://127.0.0.1:54396/spotify-accounts (Basic mock-spotify-id:mock-spotify-secret)
-//   SPOTIFY_OEMBED_BASE    http://127.0.0.1:54396/spotify-oembed
-//   YOUTUBE_API_BASE       http://127.0.0.1:54396/youtube/v3       (key=mock-youtube-key, else 403)
-//   TIDAL_API_BASE         http://127.0.0.1:54396/tidal/v2         (Bearer mock-tidal-token, else 401)
-//   TIDAL_AUTH_BASE        http://127.0.0.1:54396/tidal-auth/v1    (Basic mock-tidal-id:mock-tidal-secret)
+//   DEEZER_API_BASE        http://127.0.0.1:54394/deezer
+//   ITUNES_API_BASE        http://127.0.0.1:54394/itunes
+//   SPOTIFY_API_BASE       http://127.0.0.1:54394/spotify/v1       (Bearer mock-spotify-token, else 401)
+//   SPOTIFY_ACCOUNTS_BASE  http://127.0.0.1:54394/spotify-accounts (Basic mock-spotify-id:mock-spotify-secret)
+//   SPOTIFY_OEMBED_BASE    http://127.0.0.1:54394/spotify-oembed
+//   YOUTUBE_API_BASE       http://127.0.0.1:54394/youtube/v3       (key=mock-youtube-key, else 403)
+//   TIDAL_API_BASE         http://127.0.0.1:54394/tidal/v2         (Bearer mock-tidal-token, else 401)
+//   TIDAL_AUTH_BASE        http://127.0.0.1:54394/tidal-auth/v1    (Basic mock-tidal-id:mock-tidal-secret)
 //
 // Four fixed releases by the made-up artist "Mila Aurel":
 //   - "Nachtstrom", a single song with its ISRC on every store (and its album barcode on Apple);
@@ -29,7 +29,7 @@
 //   GET  /__music/requests                                            { requests: [{ store, path, identifying }] } (no
 //                       keys; `identifying`: the names of any header that could say who asked, which must stay empty).
 
-export const port = Number(process.env.MOCK_MUSIC_PORT ?? 54396);
+export const port = Number(process.env.MOCK_MUSIC_PORT ?? 54394);
 
 /** Requests seen, for tests: the store, the path with its query (keys removed) and any identifying header's name. */
 export const requests = [];

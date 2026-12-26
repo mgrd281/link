@@ -82,9 +82,9 @@ test.describe("Settings › AI assistants (ADR 0126), demo", () => {
       const m = await signedIn(page, locale);
       const a = m.app.assistants;
 
-      // From Settings, as a creator finds it.
+      // From Settings, as a creator finds it: a row of the list, or on a laptop the panel beside it (ADR 0135).
       await page.goto(`/${locale}/app/settings`);
-      await page.locator("#main").getByRole("link", { name: m.app.settings.rows.assistants }).click();
+      await page.locator("#main, #nav-panel").getByRole("link", { name: m.app.settings.panes.assistants, exact: true }).filter({ visible: true }).first().click();
       await page.waitForURL(`**/${locale}/app/settings/assistants`);
       await expect(page.locator("#main h1").first()).toHaveText(a.title);
       await expect(page).toHaveTitle(new RegExp(m.app.settings.panes.assistants));
