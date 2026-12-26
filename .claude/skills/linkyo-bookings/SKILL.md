@@ -415,7 +415,7 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   never sees an address. E-mail keys normalise first (`normalise.ts`: lower case, trim, `+tag` off, Gmail dots and
   `googlemail.com`), then HMAC under the account's or the global subkey.
 - **No relay for phishing.** Creator texts in visitor e-mails pass `stripLinks` (`strip-links.ts`, "[Link entfernt]"
-  in de/en/ar); the only creator address allowed is a video link that passes `checkVideoLink` (`video-link.ts`: https,
+  in de/en/ar; what was agreed for a paid appointment is the exception, see below); the only creator address allowed is a video link that passes `checkVideoLink` (`video-link.ts`: https,
   no user info, no IP host, no port, ≤ 200 characters, not a Linkyo host). Visitor-typed text never goes into a
   visitor e-mail except their own name with URLs removed.
 - **Squatting.** At most 5 `pending_code` holds per account at once; "Mehr Zeit" works once.
@@ -452,15 +452,22 @@ bookings** until the owner's go-live steps (ADR §26, phase O).
   visitor may read and nothing about whether something was found. `withdraw.ts` asks again on 55P03 and 40P01 and reads page names
   in an address (`handleIn`), also on the site's own host, which SQL does not know (`creator_handle`). Whether
   `withdrawUnknownDay` applies follows from the form's own page name, never from what was found, and an `outcome` of `recorded`
-  blocks no later declaration.
+  blocks no later declaration (`revocable()` and `agreementBlocks` offer the form again while the appointment stands). Wrong numbers
+  are counted per connection and address, never per address alone: anybody can type somebody else's.
+- **No answer is not a no** (`unsent()` in `manage/model.ts`): what may have arrived says `unsure`, what changed nothing `failed`;
+  every screen with a form draws `Messages` and gets back what was typed or chosen, and a link that could not be opened has a
+  button that tries it again.
 - **The form** needs no JavaScript: `/<lang>/termin?widerruf=<username>`; a POST with `op=revoke` opens it filled in from a link, a
   dead link gives the empty form. Its links: `[data-booking-revoke]` on the booking page, `[data-revoke-link]` in the creator's
   footer (`creatorFooterLinks`, while `public_page_extras()` says `withdraw`), on a paused page, on "Dein Termin" and at the foot of
   `/termin`. A creator page without paid appointments renders byte for byte as before.
 - **Two e-mails**, `withdrawal` to the visitor and `owner_withdrawal` to the creator (or to Linkyo's contact address, where the
   declaration names nobody), are made from their snapshot (`templates/booking-agreement.ts`, `outbox.ts`): no manage link, no
-  code, no link out of what was typed. In the confirmation the description, the terms and the words on paying stand to the
-  letter: `unlinkedWords` keeps an address in them from becoming a link, `stripLinks` would take words out of a contract.
+  code, no link out of what was typed (`stripLinks`, but for a page of ours; the one to Linkyo holds every word).
+- **To the letter** (`toTheLetter`): title, place, description, terms and words on paying of what was agreed. `stripLinks` would
+  take words out of a contract; `unlinked` (`render.ts`) puts a mark after each dot and colon, which the HTML turns into an
+  element and the text drops, so an address is no link and what is copied is exact. Never put such words into a subject or a
+  calendar entry: there they go through `plain`.
 - **One rule for an e-mail address**: `email-rule.ts` (`EMAIL`), and the same characters in SQL; `email-rule.test.ts` compares them.
 - **What a deletion leaves:** visitor's, creator's and the nightly one leave both tables; a deleted account takes the visitors'
   names and addresses out of them. A new column with something personal joins `booking_profile_deleted` and `booking_purge`.

@@ -47,8 +47,9 @@ the e-mails and the proof are Linkyo's work for them.
    price, and until when the visitor may move or cancel is always the agreed time (`booking_cutoff_minutes`).
 9. **The confirmation is the durable medium** (§ 312f (2)): description, price, trader with telephone, terms, the visitor's
    statement, the last day of the right, the notice and the form in full, as HTML and as text. The creator's words are in it
-   to the letter; an address in them is text and never a link. After an acceptance it is written even where the address has
-   had its e-mails for the day.
+   to the letter, also the name of the service and the place. The HTML makes no link of an address in them and adds nothing
+   to it, so it can be copied; the subject and the calendar entry have none. After an acceptance it is written even where
+   the address has had its e-mails for the day.
 10. **The end of the right:** the day of the contract plus 14 days, moved on while that day is a Saturday, a Sunday or a
     holiday in any of the 16 states (`booking_withdraw_until`). The database keeps the first moment after it; people
     always read the last day itself (`withdraw-until.ts`).
@@ -57,7 +58,9 @@ the e-mails and the proof are Linkyo's work for them.
 
 11. **One form at one address**, `/<lang>/termin?widerruf=<username>`: name, which appointment, where the receipt goes,
     and "Widerruf bestätigen" (§ 356a). No account, no code, no reason, no captcha, no hidden field, and the list of
-    blocked addresses does not apply. It works without JavaScript. From a personal link it comes filled in.
+    blocked addresses does not apply. It works without JavaScript. From a personal link it comes filled in. It says who takes
+    the data and how long they stay, with a link to the privacy policy. Where no answer came it says that nobody knows
+    whether the declaration arrived, and that sending it again does no harm.
 12. **Its link stands** on every step of the booking page, also while it is closed, as a button above the legal links; in
     the footer of the creator's page, its projects and its media kit, and on a paused page, while a paid appointment is
     offered or a period runs; on the code form and at the foot of `/termin`; on "Dein Termin" while the right may run; in
@@ -69,24 +72,26 @@ the e-mails and the proof are Linkyo's work for them.
     Then, if the right is open and the appointment has not begun, the booking is cancelled at once and its time is free.
     In every other case the booking stays and the creator answers. The status is `cancelled_visitor`; the history says
     "Widerruf eingegangen". What was typed as "which appointment" may hold several numbers; ten of them are looked at.
-    A declaration that changed nothing never stands in the way of a later one.
+    A declaration that changed nothing never stands in the way of a later one: while the appointment stands, its page and
+    its e-mails lead to the form.
 15. **The answer never says whether a booking was found.** Only who came by the personal link reads what became of the
     appointment.
 16. **Limits count only what fits no booking surely** (`BOOKING_LIMITS.withdraw…`): 20 declarations a day per connection,
-    5 wrong addresses per booking number, 20 texts with a booking number per typed address (after them nothing is sure by a
-    number that day, and the declaration is passed on all the same), 5 receipts to an address that is not the booking's, 10
-    e-mails to one creator (the others stand in the dashboard) and 100 for all forms together that name no active page.
-    Whether the last one applies follows from the form alone, never from what was found. The brake in memory leaves out a
-    form with a personal link or a booking number. At a limit the page names the direct way to the creator, which is just as
-    valid.
+    5 wrong addresses per booking number, 20 texts with a wrong booking number per connection and typed address (after
+    either, nothing is sure by a number there that day, and the declaration is passed on all the same), 5 receipts to an
+    address that is not the booking's, 10 e-mails to one creator (the others stand in the dashboard) and 100 for all forms
+    together that name no active page. Whether the last one applies follows from the form alone, never from what was found.
+    The brake in memory leaves out a form with a personal link or a booking number. At a limit the page names the direct way
+    to the creator, which is just as valid.
 17. **Whom it is for:** a booking number decides before a name; then the page address the form was opened for or a typed
     one. A name that several accounts have had leads to nobody. What leads to nobody goes to Linkyo's contact address, to
-    be passed on.
+    be passed on, with every word as it was typed. In the receipt and the creator's e-mail typed addresses are left out, but
+    for a page on Linkyo.
 18. **The creator** gets an e-mail and the card "Widerrufe" in Übersicht, with what became of the appointment and the last
-    day to pay back, until it is marked as done. The booking's sheet, the CSV (`withdrawUntil`, `withdrawnAt`, the last
-    two of 28 columns) and "Meine Daten exportieren" carry the same facts. While the visitor can withdraw, "Dein Termin" says
-    that the creator may charge nothing for a cancellation. Both e-mails of a withdrawal are among the team's "E-Mails mit
-    Problemen" when they fail, also those that belong to no booking.
+    day to pay back, until it is marked as done. The booking's sheet (with the description as it was agreed), the CSV
+    (`withdrawUntil`, `withdrawnAt`, the last two of 28 columns) and "Meine Daten exportieren" carry the same facts. While
+    the visitor can withdraw, "Dein Termin" says that the creator may charge nothing for a cancellation. Both e-mails of a
+    withdrawal are among the team's "E-Mails mit Problemen" when they fail, also those that belong to no booking.
 
 ### Keeping, stopping, versions
 
