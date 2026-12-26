@@ -7391,7 +7391,7 @@
           "owner_request": "Neue Anfrage",
           "owner_changed": "Buchung geändert",
           "owner_cancelled": "Buchung abgesagt",
-          "withdrawal": "Eingangsbestätigung Widerruf",
+          "withdrawal": "Empfang des Widerrufs",
           "owner_withdrawal": "Widerruf eingegangen",
           "other": "E-Mail"
         }
