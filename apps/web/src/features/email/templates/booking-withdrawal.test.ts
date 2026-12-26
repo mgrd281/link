@@ -146,6 +146,9 @@ describe("the confirmation of a paid appointment is the confirmation of the cont
       const event = attached(mail)?.components.find((part) => part.name === "VEVENT");
       expect(JSON.stringify(event), kind).not.toMatch(/Canva\.com|mila\.example/);
     }
+    // A home visit's address is typed by whoever books, for any mailbox: no address of a website in it, agreed or not.
+    const visit = { ...about, booking: booking({ placeKind: "visit", placeLabel: "Hausbesuch", placeDetail: null }), visitor: { ...about.visitor, address: "Weg 1, evil.example/login" } };
+    for (const kind of ["confirmation", "cancelled"] as const) expect(mailOf(kind, "de", { ...visit, agreement: agreement() }, { manage: MANAGE }).text, kind).toContain("Weg 1, [Link entfernt]");
     // Nothing was agreed for a price: as ever.
     expect(mailOf("confirmation", "de", about, { manage: MANAGE }).text).toContain("Was: Kurs [Link entfernt] für Anfänger");
   });

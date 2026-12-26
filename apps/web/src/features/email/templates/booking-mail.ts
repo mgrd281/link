@@ -276,7 +276,7 @@ function invitePlace(booking: Booking, visitor: Visitor, t: EmailT, locale: Emai
     case "studio":
       return [booking.placeLabel, booking.placeDetail].filter((part): part is string => part !== null).map(words).join(", ");
     case "visit":
-      return words(visitor.address ?? booking.placeLabel ?? "");
+      return visitor.address !== null ? plain(visitor.address, locale) : words(booking.placeLabel ?? "");
     case "video":
       return t("booking.ics.video");
     default:
@@ -287,7 +287,7 @@ function invitePlace(booking: Booking, visitor: Visitor, t: EmailT, locale: Emai
 /**
  * Where it happens, for the visitor (`who: "visitor"`) or the creator. `over`: the appointment no longer takes place
  * (cancelled, declined), so the place is only named, without a video link or the creator's promise to call. `words`:
- * what was agreed stays to the letter.
+ * the creator's own, where they were agreed, stay to the letter; an address the visitor typed never does.
  */
 function whereBlocks(input: { booking: Booking; visitor: Visitor; name: string; visitorName: string; locale: EmailLocale; t: EmailT; ownHosts: readonly string[]; who: "visitor" | "owner"; over?: boolean; words?: (text: string) => string }): EmailBlock[] {
   const { booking, visitor, name, visitorName, locale, t, ownHosts, who, words = (text: string) => plain(text, locale) } = input;
@@ -300,7 +300,7 @@ function whereBlocks(input: { booking: Booking; visitor: Visitor; name: string; 
       return [line(detail === null ? label : t("email.booking.studio", { label, detail }))];
     case "visit":
       // The address the visitor typed goes back to them (it is their own) and to the creator.
-      return [line(visitor.address !== null ? t("email.booking.visit", { address: words(visitor.address) }) : t("email.booking.visitArea", { area: detail ?? label }))];
+      return [line(visitor.address !== null ? t("email.booking.visit", { address: plain(visitor.address, locale) }) : t("email.booking.visitArea", { area: detail ?? label }))];
     case "video": {
       const checked = booking.placeDetail === null ? null : checkVideoLink(booking.placeDetail, ownHosts);
       if (checked?.ok) return [{ kind: "link", before: t("email.booking.videoBefore"), label: checked.host.replace(/^www\./, ""), href: checked.url }];
