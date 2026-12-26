@@ -27,8 +27,9 @@ the e-mails and the proof are Linkyo's work for them.
    every other option of that service keeps the 14 days.
 4. **The order on the page:** the summary with the terms, the fields, who the trader is, the right to withdraw in one open
    sentence with the German notice, the hint on its early end and the model form behind one tap (`<details>`, server
-   HTML), how the contract comes about, the box for the early start, the order (service, place, date, minutes, total), the
-   button. Nothing stands between the order and the button. A free appointment looks as before.
+   HTML), how the contract comes about, the box for the early start, the order (service with the creator's whole
+   description, place, date, minutes, total), the button. Nothing stands between the order and the button. The privacy
+   notice of a paid one also says what stays as proof, for how long and why. A free appointment looks as before.
 5. **The early start is asked for with a box that nobody ticks for the visitor**, for every paid service with the right,
    whatever the date: the request to begin before the period ends, and the knowledge that the right ends with the service
    (§ 356 (5), § 357a (2)). The server stores the words it drew and when they were sent.
@@ -40,12 +41,14 @@ the e-mails and the proof are Linkyo's work for them.
 
 ### The contract
 
-8. **`booking_agreements`** keeps one row per paid booking of a visitor: words, price, trader and terms as shown, the
-   version of the notice, the words of the early start and their time, the day of the contract and the end of the right. A
-   later change of the service, the terms or the legal notice touches none of it, and a move keeps the agreed price.
-9. **The confirmation is the durable medium** (§ 312f (2)): price, trader with telephone, terms, the visitor's statement,
-   the last day of the right, the notice and the form in full, as HTML and as text. After an acceptance it is written even
-   where the address has had its e-mails for the day.
+8. **`booking_agreements`** keeps one row per paid booking of a visitor: words and description, price, trader and terms as
+   shown, the version of the notice, the words of the early start and their time, the day of the contract and the end of
+   the right. A later change of the service, the terms or the legal notice touches none of it. A move keeps the agreed
+   price, and until when the visitor may move or cancel is always the agreed time (`booking_cutoff_minutes`).
+9. **The confirmation is the durable medium** (§ 312f (2)): description, price, trader with telephone, terms, the visitor's
+   statement, the last day of the right, the notice and the form in full, as HTML and as text. The creator's words are in it
+   to the letter; an address in them is text and never a link. After an acceptance it is written even where the address has
+   had its e-mails for the day.
 10. **The end of the right:** the day of the contract plus 14 days, moved on while that day is a Saturday, a Sunday or a
     holiday in any of the 16 states (`booking_withdraw_until`). The database keeps the first moment after it; people
     always read the last day itself (`withdraw-until.ts`).
@@ -55,38 +58,43 @@ the e-mails and the proof are Linkyo's work for them.
 11. **One form at one address**, `/<lang>/termin?widerruf=<username>`: name, which appointment, where the receipt goes,
     and "Widerruf bestätigen" (§ 356a). No account, no code, no reason, no captcha, no hidden field, and the list of
     blocked addresses does not apply. It works without JavaScript. From a personal link it comes filled in.
-12. **Its link stands** on every step of the booking page, also while it is closed; in the footer of the creator's page,
-    its projects and its media kit, and on a paused page, while a paid appointment is offered or a period runs; on the
-    code form and at the foot of `/termin`; on "Dein Termin" while the right may run; in the e-mails about a paid
-    appointment; and as an address in the notice.
+12. **Its link stands** on every step of the booking page, also while it is closed, as a button above the legal links; in
+    the footer of the creator's page, its projects and its media kit, and on a paused page, while a paid appointment is
+    offered or a period runs; on the code form and at the foot of `/termin`; on "Dein Termin" while the right may run; in
+    the e-mails about a paid appointment; and as an address in the notice.
 13. **Every declaration is taken**, whatever the date. `booking_withdraw` reads the time of arrival before anything else,
     stores the declaration in `booking_withdrawals`, sends the receipt and tells the creator. The end of the period
     decides the effect, never whether a declaration is taken.
 14. **A declaration is sure** with the personal link, or with one booking number and the e-mail address of that booking.
     Then, if the right is open and the appointment has not begun, the booking is cancelled at once and its time is free.
     In every other case the booking stays and the creator answers. The status is `cancelled_visitor`; the history says
-    "Widerruf eingegangen".
+    "Widerruf eingegangen". What was typed as "which appointment" may hold several numbers; ten of them are looked at.
+    A declaration that changed nothing never stands in the way of a later one.
 15. **The answer never says whether a booking was found.** Only who came by the personal link reads what became of the
     appointment.
 16. **Limits count only what fits no booking surely** (`BOOKING_LIMITS.withdraw…`): 20 declarations a day per connection,
-    5 wrong addresses per booking number, 5 receipts to an address that is not the booking's, 10 e-mails to one creator
-    (the others stand in the dashboard) and 100 for creators without a dashboard. The brake in memory leaves out a form
-    with a personal link or a booking number. At a limit the page names the direct way to the creator, which is just as
+    5 wrong addresses per booking number, 20 texts with a booking number per typed address (after them nothing is sure by a
+    number that day, and the declaration is passed on all the same), 5 receipts to an address that is not the booking's, 10
+    e-mails to one creator (the others stand in the dashboard) and 100 for all forms together that name no active page.
+    Whether the last one applies follows from the form alone, never from what was found. The brake in memory leaves out a
+    form with a personal link or a booking number. At a limit the page names the direct way to the creator, which is just as
     valid.
 17. **Whom it is for:** a booking number decides before a name; then the page address the form was opened for or a typed
     one. A name that several accounts have had leads to nobody. What leads to nobody goes to Linkyo's contact address, to
     be passed on.
 18. **The creator** gets an e-mail and the card "Widerrufe" in Übersicht, with what became of the appointment and the last
     day to pay back, until it is marked as done. The booking's sheet, the CSV (`withdrawUntil`, `withdrawnAt`, the last
-    two of 28 columns) and "Meine Daten exportieren" carry the same facts.
+    two of 28 columns) and "Meine Daten exportieren" carry the same facts. While the visitor can withdraw, "Dein Termin" says
+    that the creator may charge nothing for a cancellation. Both e-mails of a withdrawal are among the team's "E-Mails mit
+    Problemen" when they fail, also those that belong to no booking.
 
 ### Keeping, stopping, versions
 
 19. **The proof stays 13 months:** what was agreed from the contract on, a declaration from its arrival on. The longest
     period is 12 months and 14 days (§ 356 (4)). "Meine Angaben löschen", the creator's "Angaben löschen" and the
-    retention period leave both, and those screens say so. A request without a contract goes after 30 days, a hold whose
-    code was never typed after one. When the creator deletes the account, the visitors' names and addresses go at once;
-    the rest stays until its day, so that a withdrawal still reaches the creator by e-mail.
+    retention period leave both, and those screens say so and for how long. A request without a contract goes after 30 days,
+    a hold whose code was never typed after one. When the creator deletes the account, the visitors' names and addresses go
+    at once; the rest stays until its day, so that a withdrawal still reaches the creator by e-mail.
 20. **Bookings are stopped with a switch, not with the flag:** `team_settings.bookings_stopped`, set in the SQL editor. No
     offer is handed out while it is on, so nobody books or moves anything; the form, "Dein Termin", cancellations and
     every e-mail go on. Once a paid appointment has been booked, `NEXT_PUBLIC_BOOKINGS` stays on, because the form has to
@@ -102,7 +110,7 @@ the e-mails and the proof are Linkyo's work for them.
 ## The database
 
 - `20270103100000_booking_withdrawal.sql`: both tables (row level security, no policy, readable by the server alone; the
-  creator reads through functions), the column `withdrawal`, the switch, and thirteen functions copied whole from their
+  creator reads through functions), the column `withdrawal`, the switch, and fifteen functions copied whole from their
   newest version. New for the server `booking_withdraw`; for the signed-in creator `my_booking_withdrawals`,
   `my_booking_agreements` and `booking_withdrawal_done`. It comes before the web release that needs it, and that release's
   predecessor goes on working with it.
